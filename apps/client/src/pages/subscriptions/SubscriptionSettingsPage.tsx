@@ -1,8 +1,7 @@
 import { Group, RingProgress, SegmentedControl, Stack, Text, Title } from '@mantine/core';
 import type { MessagesQuery } from '@traq-ing/database';
 import type { FC } from 'react';
-import { useMemo } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
 import { NotificationIcon } from '@/components/NotificationIcon';

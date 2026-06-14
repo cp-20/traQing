@@ -1,5 +1,5 @@
-import type { StampsQuery } from '@traq-ing/database';
 import { Skeleton } from '@mantine/core';
+import type { StampsQuery } from '@traq-ing/database';
 import clsx from 'clsx';
 import { type FC, useMemo } from 'react';
 import { TraqMessage } from '@/components/messages/TraqMessage';

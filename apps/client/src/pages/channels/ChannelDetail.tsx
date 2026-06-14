@@ -13,8 +13,8 @@ import {
   ChannelSubscribersCountStat,
 } from '@/components/stats/ChannelStats';
 import { ChannelActionTimeline } from '@/components/timelines/ChannelActionTimeline';
-import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
+import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useChannels } from '@/hooks/useChannels';
 
 type Props = {

@@ -1,4 +1,4 @@
-import { ColorSchemeScript, MantineProvider, createTheme } from '@mantine/core';
+import { ColorSchemeScript, createTheme, MantineProvider } from '@mantine/core';
 import { NeedLogin } from '@/components/NeedLogin';
 import { RouteAuthGuard } from '@/components/RouteAuthGuard';
 import { AppRouter } from '@/pages/router';

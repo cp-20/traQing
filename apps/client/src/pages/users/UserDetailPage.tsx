@@ -17,8 +17,8 @@ import {
 } from '@/components/stats/UserStats';
 import { UserActionTimeline } from '@/components/timelines/UserActionTimeline';
 import { UserAvatar } from '@/components/UserAvatar';
-import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
+import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useUsers } from '@/hooks/useUsers';
 import type { UserContext } from '@/pages/users/UserGuard';
 

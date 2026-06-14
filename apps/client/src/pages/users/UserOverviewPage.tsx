@@ -11,8 +11,8 @@ import {
 } from '@/components/rankings/UserRanking';
 import { TopUserMessagesTimeline } from '@/components/timelines/TopMessagesTimeline';
 import { UserAvatar } from '@/components/UserAvatar';
-import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
+import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useUsers } from '@/hooks/useUsers';
 import { searchUsers } from '@/lib/search';
 

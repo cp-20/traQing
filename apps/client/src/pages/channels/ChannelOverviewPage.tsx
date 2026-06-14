@@ -10,8 +10,8 @@ import {
   SubscribersChannelRanking,
 } from '@/components/rankings/ChannelRanking';
 import { TopChannelMessagesTimeline } from '@/components/timelines/TopMessagesTimeline';
-import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
+import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useChannels } from '@/hooks/useChannels';
 import { searchChannels } from '@/lib/search';
 
