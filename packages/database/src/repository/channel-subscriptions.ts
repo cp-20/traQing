@@ -24,15 +24,14 @@ export const getSubscriptionRanking = async (groupBy: 'user' | 'channel') => {
 };
 
 export const insertChannelSubscriptions = async (subscriptions: { userId: string; channelId: string }[]) => {
-  await db
-    .insert(schema.channelSubscriptions)
-    .values(subscriptions)
-    .onConflictDoNothing()
-    .returning({ userId: schema.channelSubscriptions.userId })
-    .execute();
+  if (subscriptions.length === 0) return;
+
+  await db.insert(schema.channelSubscriptions).values(subscriptions).onConflictDoNothing().execute();
 };
 
 export const deleteChannelSubscriptions = async (subscriptions: { userId: string; channelId: string }[]) => {
+  if (subscriptions.length === 0) return;
+
   await db
     .delete(schema.channelSubscriptions)
     .where(
@@ -45,6 +44,5 @@ export const deleteChannelSubscriptions = async (subscriptions: { userId: string
         ),
       ),
     )
-    .returning({ userId: schema.channelSubscriptions.userId })
     .execute();
 };

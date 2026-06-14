@@ -7,15 +7,14 @@ export const getChannelPins = async () => {
 };
 
 export const insertChannelPins = async (pins: { channelId: string; messageId: string }[]) => {
-  await db
-    .insert(schema.channelPins)
-    .values(pins)
-    .onConflictDoNothing()
-    .returning({ channelId: schema.channelPins.channelId })
-    .execute();
+  if (pins.length === 0) return;
+
+  await db.insert(schema.channelPins).values(pins).onConflictDoNothing().execute();
 };
 
 export const deleteChannelPins = async (pins: { channelId: string; messageId: string }[]) => {
+  if (pins.length === 0) return;
+
   await db
     .delete(schema.channelPins)
     .where(
@@ -25,6 +24,5 @@ export const deleteChannelPins = async (pins: { channelId: string; messageId: st
         ),
       ),
     )
-    .returning({ channelId: schema.channelPins.channelId })
     .execute();
 };

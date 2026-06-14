@@ -24,15 +24,14 @@ export const getUserGroupRanking = async (groupBy: 'user' | 'group') => {
 };
 
 export const insertUserGroupRelations = async (relations: { userId: string; groupId: string; isAdmin: boolean }[]) => {
-  await db
-    .insert(schema.userGroupRelations)
-    .values(relations)
-    .onConflictDoNothing()
-    .returning({ userId: schema.userGroupRelations.userId })
-    .execute();
+  if (relations.length === 0) return;
+
+  await db.insert(schema.userGroupRelations).values(relations).onConflictDoNothing().execute();
 };
 
 export const deleteUserGroupRelations = async (relations: { userId: string; groupId: string }[]) => {
+  if (relations.length === 0) return;
+
   await db
     .delete(schema.userGroupRelations)
     .where(
@@ -45,6 +44,5 @@ export const deleteUserGroupRelations = async (relations: { userId: string; grou
         ),
       ),
     )
-    .returning({ userId: schema.userGroupRelations.userId })
     .execute();
 };
