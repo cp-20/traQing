@@ -81,7 +81,7 @@ export const SubscriptionSettingsPage: FC = () => {
             </Group>
           </Group>
           <MessagesChannelRankingWithSubscription
-            limit={100}
+            limit={20}
             range={picker.value}
             subscriptionFilter={subscriptionFilter}
           />

@@ -1,10 +1,13 @@
+import { Button } from '@mantine/core';
+import { IconChevronDown } from '@tabler/icons-react';
 import type { MessagesQuery, StampsQuery } from '@traq-ing/database';
 import clsx from 'clsx';
 import type { FC } from 'react';
-import { Fragment, useMemo } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { RankingItemSkeleton } from '@/components/rankings';
 import { ChannelRankingItemWithSubscription, ChannelRankingItemWithUsers } from '@/components/rankings/channel';
 import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePicker';
+import { useChannels } from '@/hooks/useChannels';
 import { useMessages } from '@/hooks/useMessages';
 import { useSubscriptionRanking } from '@/hooks/useServerData';
 import { useStamps } from '@/hooks/useStamps';
@@ -82,7 +85,10 @@ export const MessagesChannelRankingWithSubscription: FC<MessagesChannelRankingPr
   limit,
   subscriptionFilter,
 }) => {
-  const { getSubscriptionLevel } = useSubscriptions();
+  const initialLimit = limit ?? 20;
+  const [visibleLimit, setVisibleLimit] = useState(initialLimit);
+  const { getChannelName } = useChannels();
+  const { getSubscriptionLevel, setSubscriptionLevel } = useSubscriptions();
   const query = useMemo(
     () =>
       ({
@@ -96,20 +102,40 @@ export const MessagesChannelRankingWithSubscription: FC<MessagesChannelRankingPr
     [range, userId],
   );
   const { messages, loading } = useMessages(query);
-  const filteredMessages = useMemo(
+  useEffect(() => {
+    setVisibleLimit(initialLimit);
+  }, [initialLimit, range, userId, subscriptionFilter]);
+
+  const { filteredMessages, hasMore } = useMemo(() => {
+    const messagesWithExtra = Iterator.from(messages.entries())
+      .filter(
+        ([, message]) =>
+          subscriptionFilter === undefined || getSubscriptionLevel(message.channel) === subscriptionFilter,
+      )
+      .take(visibleLimit + 1)
+      .map(([index, message]) => ({ ...message, rank: index + 1 }))
+      .toArray();
+
+    return {
+      filteredMessages: messagesWithExtra.slice(0, visibleLimit),
+      hasMore: messagesWithExtra.length > visibleLimit,
+    };
+  }, [messages, getSubscriptionLevel, subscriptionFilter, visibleLimit]);
+  const totalMessagesCount = useMemo(
     () =>
-      messages
-        .map((message, index) => ({ ...message, rank: index + 1 }))
-        .filter((m) => subscriptionFilter === undefined || getSubscriptionLevel(m.channel) === subscriptionFilter)
-        .slice(0, limit ?? 10),
-    [messages, getSubscriptionLevel, subscriptionFilter, limit],
+      Iterator.from(messages.values())
+        .filter(
+          (message) =>
+            subscriptionFilter === undefined || getSubscriptionLevel(message.channel) === subscriptionFilter,
+        )
+        .reduce((total, message) => total + message.count, 0),
+    [messages, getSubscriptionLevel, subscriptionFilter],
   );
 
-  const allMessagesCount = filteredMessages.map((m) => m.count).reduce((a, b) => a + b, 0);
   if (loading && filteredMessages.length === 0) {
     return (
       <div className="flex flex-col">
-        {[...Array(limit ?? 10)].map((_, i) => (
+        {[...Array(initialLimit)].map((_, i) => (
           <RankingItemSkeleton key={i} rank={i + 1} />
         ))}
       </div>
@@ -122,14 +148,28 @@ export const MessagesChannelRankingWithSubscription: FC<MessagesChannelRankingPr
         {filteredMessages.map((row) => (
           <Fragment key={row.channel}>
             <ChannelRankingItemWithSubscription
+              channelName={getChannelName(row.channel)}
               channelId={row.channel}
+              currentLevel={getSubscriptionLevel(row.channel)}
+              setSubscriptionLevel={setSubscriptionLevel}
               rank={row.rank}
               value={row.count}
-              rate={row.count / allMessagesCount}
+              rate={totalMessagesCount === 0 ? 0 : row.count / totalMessagesCount}
             />
           </Fragment>
         ))}
       </div>
+      {hasMore && (
+        <div className="flex justify-center pt-2">
+          <Button
+            variant="light"
+            leftSection={<IconChevronDown size={16} />}
+            onClick={() => setVisibleLimit((current) => current + initialLimit)}
+          >
+            もっと表示
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,14 +1,21 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { client } from '@/features/api';
 import { useSubscriptionsData } from '@/hooks/useServerData';
+import { weakMemoize } from '@/utils/weakMemoize';
+
+type Subscription = {
+  channelId: string;
+  level: number;
+};
+
+const emptySubscriptionsMap = new Map<string, number>();
+const getSubscriptionsMap = weakMemoize(
+  (subscriptions: Subscription[]) => new Map(subscriptions.map((s) => [s.channelId, s.level])),
+);
 
 export const useSubscriptions = () => {
   const { data: subscriptions, mutate } = useSubscriptionsData();
-
-  const subscriptionsMap = useMemo(() => {
-    if (!subscriptions) return new Map<string, number>();
-    return new Map(subscriptions.map((s) => [s.channelId, s.level]));
-  }, [subscriptions]);
+  const subscriptionsMap = subscriptions ? getSubscriptionsMap(subscriptions) : emptySubscriptionsMap;
 
   const getSubscriptionLevel = useCallback(
     (channelId: string) => {

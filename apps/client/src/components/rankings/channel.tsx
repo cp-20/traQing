@@ -15,7 +15,6 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePicker';
 import { useChannels } from '@/hooks/useChannels';
 import { useMessages } from '@/hooks/useMessages';
-import { useSubscriptions } from '@/hooks/useSubscriptions';
 import { useUsers } from '@/hooks/useUsers';
 
 export type ChannelRankingItemProps = {
@@ -133,22 +132,24 @@ export const ChannelRankingItemWithUsers: FC<ChannelRankingItemWithUsersProps> =
 };
 
 export type ChannelRankingItemWithSubscriptionProps = {
+  channelName?: string;
   channelId: string;
+  currentLevel: number;
+  setSubscriptionLevel: (channelId: string, level: 0 | 1 | 2) => void | Promise<void>;
   rank: number;
   value: number;
   rate?: number;
 };
 
 export const ChannelRankingItemWithSubscription: FC<ChannelRankingItemWithSubscriptionProps> = ({
+  channelName,
   channelId,
+  currentLevel,
+  setSubscriptionLevel,
   rank,
   value,
   rate,
 }) => {
-  const { getChannelName } = useChannels();
-  const { getSubscriptionLevel, setSubscriptionLevel } = useSubscriptions();
-
-  const currentLevel = useMemo(() => getSubscriptionLevel(channelId), [channelId, getSubscriptionLevel]);
   const handleClick = useCallback(
     () => setSubscriptionLevel(channelId, ((currentLevel + 1) % 3) as 0 | 1 | 2),
     [setSubscriptionLevel, channelId, currentLevel],
@@ -168,7 +169,7 @@ export const ChannelRankingItemWithSubscription: FC<ChannelRankingItemWithSubscr
         <ChannelIcon />
       </span>
       <div className="flex min-w-0 flex-1">
-        <div className="min-w-0 truncate font-semibold">{getChannelName(channelId) ?? <Skeleton h={16} />}</div>
+        <div className="min-w-0 truncate font-semibold">{channelName ?? <Skeleton h={16} />}</div>
       </div>
       <RankingItemValue value={value} />
       {rate && <div className="hidden flex-none text-sm tabular-nums sm:block">({(rate * 100).toFixed(2)}%)</div>}

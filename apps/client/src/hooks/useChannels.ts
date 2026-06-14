@@ -1,14 +1,28 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
+import type { Channel } from 'traq-bot-ts';
 import { useChannelsData } from '@/hooks/useServerData';
+import { weakMemoize } from '@/utils/weakMemoize';
+
+type ChannelIndex = {
+  byId: Map<string, Channel>;
+  byNameAndParent: Map<string, Channel>;
+};
+
+const emptyChannelIndex: ChannelIndex = {
+  byId: new Map(),
+  byNameAndParent: new Map(),
+};
+
+const getChannelIndex = weakMemoize(
+  (channels: Channel[]): ChannelIndex => ({
+    byId: new Map(channels.map((c) => [c.id, c])),
+    byNameAndParent: new Map(channels.map((c) => [`${c.name}:${c.parentId}`, c])),
+  }),
+);
 
 export const useChannels = () => {
   const { data: channels } = useChannelsData();
-
-  const channelsMapById = useMemo(() => new Map(channels?.map((c) => [c.id, c])), [channels]);
-  const channelsMapByNameAndParent = useMemo(
-    () => new Map(channels?.map((c) => [`${c.name}:${c.parentId}`, c])),
-    [channels],
-  );
+  const { byId, byNameAndParent } = channels ? getChannelIndex(channels) : emptyChannelIndex;
 
   const getChannelId = useCallback(
     (fullname: string): string | undefined => {
@@ -16,30 +30,30 @@ export const useChannels = () => {
 
       let parentId: string | null = null;
       for (const name of fullname.split('/')) {
-        parentId = channelsMapByNameAndParent.get(`${name}:${parentId}`)?.id ?? null;
+        parentId = byNameAndParent.get(`${name}:${parentId}`)?.id ?? null;
         if (!parentId) return undefined;
       }
 
       return parentId ?? undefined;
     },
-    [channels, channelsMapByNameAndParent],
+    [channels, byNameAndParent],
   );
 
   const getChannelName = useCallback(
     (id: string): string | undefined => {
       if (!channels) return undefined;
 
-      const channel = channelsMapById.get(id);
+      const channel = byId.get(id);
       if (!channel) return undefined;
 
-      const parent = channel.parentId && channelsMapById.get(channel.parentId);
+      const parent = channel.parentId && byId.get(channel.parentId);
       if (parent) {
         return `${getChannelName(parent.id)}/${channel.name}`;
       }
 
       return channel.name;
     },
-    [channels, channelsMapById],
+    [channels, byId],
   );
 
   const getSummedChannelName = useCallback(
