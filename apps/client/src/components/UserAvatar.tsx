@@ -26,7 +26,7 @@ export const UserAvatar: FC<Props> = ({ user, size = 24, ...props }) => {
       loading="lazy"
       {...props}
       alt=""
-      className={clsx('rounded-full', props.className)}
+      className={clsx('rounded-full object-cover', props.className)}
       style={{ width: size, height: size, ...props.style }}
     />
   );
