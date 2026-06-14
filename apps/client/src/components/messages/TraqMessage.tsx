@@ -45,7 +45,7 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
     )
       return null;
 
-    return {
+    const store: Store = {
       // biome-ignore lint/style/noNonNullAssertion: 簡便のため
       getUser: (userId) => users.find((u) => u.id === userId)!,
       // biome-ignore lint/style/noNonNullAssertion: 簡便のため
@@ -61,7 +61,14 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
       generateUserHref: (id: string) => `https://q.trap.jp/user/${id}`,
       generateUserGroupHref: (id: string) => `https://q.trap.jp/group/${id}`,
       generateChannelHref: (id: string) => `https://q.trap.jp/channel/${id}`,
+      generateStampHref: (fileId: string) => {
+        const stamp = stamps.find((s) => s.fileId === fileId);
+        if (stamp === undefined) return `/api/files/${fileId}`;
+        return `https://image-proxy.trap.jp/stamp/${stamp.id}?format=webp&width=64&height=64`;
+      },
     };
+
+    return store;
   }, [users, groups, me, channels, stamps]);
 
   const [markdownIt, setMarkdownIt] = useState<traQMarkdownIt | null>(null);

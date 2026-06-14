@@ -243,22 +243,14 @@ const routes = app
     forgotCaches();
     console.log('Caches cleared');
     return c.body(null, 204);
-  });
-
-app.on(
-  'GET',
-  ['/files/:id', '/v3/files/:id'],
-  zValidator('query', z.object({ width: z.coerce.number().optional(), height: z.coerce.number().optional() })),
-  async (c) => {
+  })
+  .on('GET', '/files/:id', async (c) => {
     const fileId = c.req.param('id');
-    const width = c.req.valid('query').width ?? c.req.valid('query').height;
-    const height = c.req.valid('query').height ?? c.req.valid('query').width;
-    const file = await getFile(fileId, width, height);
+    const file = await getFile(fileId);
     c.header('Content-Type', file.type);
     c.header('Cache-Control', 'private, max-age=31536000');
     return c.newResponse(file.stream());
-  },
-);
+  });
 
 export default {
   port: 8080,

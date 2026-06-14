@@ -14,7 +14,6 @@ import {
   getTagRanking,
   getUserGroupRanking,
 } from '@traq-ing/database';
-import sharp from 'sharp';
 import { memorize, memorizeWithKey, purgeCache } from '@/cache';
 import { api, machineToken } from '@/traQ/api';
 
@@ -74,30 +73,11 @@ export const getMessageStamps = memorize(0, async () => {
   return res.data;
 });
 
-const imageDir = './images';
-const imageTypes: (string | null)[] = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-
-export const getFile = memorize(
-  0,
-  async (fileId: string, width: number | undefined, height: number | undefined): Promise<Blob> => {
-    const filename =
-      width !== undefined && height !== undefined ? `${fileId}_${width}x${height}.webp` : `${fileId}.webp`;
-    const file = Bun.file(`${imageDir}/${filename}`);
-    if (await file.exists()) {
-      return new File([Buffer.from(await file.arrayBuffer())], fileId, { type: 'image/webp' });
-    }
-
-    const res = await fetch(`${api.baseUrl}/files/${fileId}`, getAuthHeader(machineToken));
-    if (!res.ok) throw new Error('Failed to fetch file');
-    if (!imageTypes.includes(res.headers.get('Content-Type'))) return await res.blob();
-
-    const data = await res.arrayBuffer();
-    const compressed = await sharp(Buffer.from(data)).webp({ effort: 6, quality: 80 }).resize(width, height).toBuffer();
-    Bun.write(`${imageDir}/${filename}`, compressed);
-
-    return new File([compressed], fileId, { type: 'image/webp' });
-  },
-);
+export const getFile = memorize(0, async (fileId: string): Promise<Blob> => {
+  const res = await fetch(`${api.baseUrl}/files/${fileId}`, getAuthHeader(machineToken));
+  if (!res.ok) throw new Error('Failed to fetch file');
+  return res.blob();
+});
 
 export const getOgInfo = memorize(0, async (url: string) => {
   const res = await fetch(url, { headers: { 'User-Agent': 'bot' } });
