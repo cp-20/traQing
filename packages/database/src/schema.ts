@@ -1,17 +1,14 @@
-import { asc, count, desc, sql } from 'drizzle-orm';
 import {
   boolean,
   doublePrecision,
   index,
   integer,
-  pgMaterializedView,
   pgTable,
   primaryKey,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { sqlGetMonth, sqlGetYear } from '@/util';
 
 export const messages = pgTable(
   'messages',
@@ -34,38 +31,32 @@ export const messages = pgTable(
   }),
 );
 
-export const channelMessageRankingView = pgMaterializedView('channel_messages_ranking').as((qb) =>
-  qb
-    .select({
-      channel: messages.channelId,
-      count: count().as('count'),
-    })
-    .from(messages)
-    .groupBy(messages.channelId)
-    .orderBy(desc(count())),
+export const channelMessageRankingSummary = pgTable(
+  'channel_messages_ranking_summary',
+  {
+    channel: uuid('channel_id').primaryKey().notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => ({
+    countIndex: index('ch_msg_rank_sum_count_idx').on(t.count),
+  }),
 );
 
-export const messagesRankingView = pgMaterializedView('messages_ranking').as((qb) =>
-  qb
-    .select({
-      user: messages.userId,
-      count: count().as('count'),
-    })
-    .from(messages)
-    .groupBy(messages.userId)
-    .orderBy(desc(count())),
+export const messagesRankingSummary = pgTable(
+  'messages_ranking_summary',
+  {
+    user: uuid('user_id').primaryKey().notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => ({
+    countIndex: index('msg_rank_sum_count_idx').on(t.count),
+  }),
 );
 
-export const messagesMonthlyTimelineView = pgMaterializedView('messages_monthly_timeline').as((qb) =>
-  qb
-    .select({
-      month: sqlGetMonth(messages.createdAt).as('month'),
-      count: count().as('count'),
-    })
-    .from(messages)
-    .groupBy(sqlGetMonth(messages.createdAt))
-    .orderBy(asc(sqlGetMonth(messages.createdAt))),
-);
+export const messagesMonthlyTimelineSummary = pgTable('messages_monthly_timeline_summary', {
+  month: text('month').primaryKey().notNull(),
+  count: integer('count').notNull(),
+});
 
 export const messageStamps = pgTable(
   'message_stamps',
@@ -103,139 +94,48 @@ export const messageStamps = pgTable(
   }),
 );
 
-export const stampRelationsView = pgMaterializedView('stamp_relations').as((qb) =>
-  qb
-    .select({
-      messageUser: messageStamps.messageUserId,
-      user: messageStamps.userId,
-      count: count().as('count'),
-    })
-    .from(messageStamps)
-    .groupBy(messageStamps.userId, messageStamps.messageUserId)
-    .orderBy(desc(count())),
+export const stampRankingSummary = pgTable(
+  'stamp_ranking_summary',
+  {
+    stamp: uuid('stamp_id').primaryKey().notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => ({
+    countIndex: index('stamp_rank_sum_count_idx').on(t.count),
+  }),
 );
 
-export const stampRankingView = pgMaterializedView('stamp_ranking').as((qb) =>
-  qb
-    .select({
-      stamp: messageStamps.stampId,
-      count: count().as('count'),
-    })
-    .from(messageStamps)
-    .groupBy(messageStamps.stampId)
-    .orderBy(desc(count())),
+export const channelStampsRankingSummary = pgTable(
+  'channel_stamps_ranking_summary',
+  {
+    channel: uuid('channel_id').primaryKey().notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => ({
+    countIndex: index('ch_stamp_rank_sum_count_idx').on(t.count),
+  }),
 );
 
-export const channelStampsRankingView = pgMaterializedView('channel_stamps_ranking').as((qb) =>
-  qb
-    .select({
-      channel: messageStamps.channelId,
-      count: count().as('count'),
-    })
-    .from(messageStamps)
-    .groupBy(messageStamps.channelId)
-    .orderBy(desc(count())),
+export const gaveMessageStampsRankingSummary = pgTable(
+  'gave_message_stamps_ranking_summary',
+  {
+    user: uuid('user_id').primaryKey().notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => ({
+    countIndex: index('gave_stamp_rank_sum_count_idx').on(t.count),
+  }),
 );
 
-export const gaveMessageStampsRankingView = pgMaterializedView('gave_message_stamps_ranking').as((qb) =>
-  qb
-    .select({
-      user: messageStamps.userId,
-      count: count().as('count'),
-    })
-    .from(messageStamps)
-    .groupBy(messageStamps.userId)
-    .orderBy(desc(count())),
-);
-
-export const receivedMessageStampsRankingView = pgMaterializedView('received_message_stamps_ranking').as((qb) =>
-  qb
-    .select({
-      messageUser: messageStamps.messageUserId,
-      count: count().as('count'),
-    })
-    .from(messageStamps)
-    .groupBy(messageStamps.messageUserId)
-    .orderBy(desc(count())),
-);
-
-export const yearlyMessagesRankingView = pgMaterializedView('yearly_messages_ranking').as((qb) =>
-  qb
-    .select({
-      year: sqlGetYear(messages.createdAt).as('year'),
-      user: messages.userId,
-      count: count().as('count'),
-    })
-    .from(messages)
-    .groupBy(sqlGetYear(messages.createdAt), messages.userId)
-    .orderBy(desc(count())),
-);
-
-export const yearlyChannelMessageRankingView = pgMaterializedView('yearly_channel_message_ranking').as((qb) =>
-  qb
-    .select({
-      year: sqlGetYear(messages.createdAt).as('year'),
-      user: messages.userId,
-      channel: messages.channelId,
-      count: count().as('count'),
-    })
-    .from(messages)
-    .groupBy(sqlGetYear(messages.createdAt), messages.userId, messages.channelId)
-    .orderBy(desc(sqlGetYear(messages.createdAt)), desc(count())),
-);
-
-export const yearlyGaveMessageStampChannelsRankingView = pgMaterializedView(
-  'yearly_gave_message_stamp_channels_ranking',
-).as((qb) =>
-  qb
-    .select({
-      year: sqlGetYear(messageStamps.createdAt).as('year'),
-      user: messageStamps.userId,
-      channel: messageStamps.channelId,
-      count: count().as('count'),
-    })
-    .from(messageStamps)
-    .groupBy(sqlGetYear(messageStamps.createdAt), messageStamps.userId, messageStamps.channelId)
-    .orderBy(desc(sqlGetYear(messageStamps.createdAt)), desc(count())),
-);
-
-export const yearlyMessageLengthRankingView = pgMaterializedView('yearly_message_length_ranking').as((qb) =>
-  qb
-    .select({
-      year: sqlGetYear(messages.createdAt).as('year'),
-      user: messages.userId,
-      contentSum: sql`SUM(length(${messages.content}))`.as('total_length'),
-    })
-    .from(messages)
-    .groupBy(sqlGetYear(messages.createdAt), messages.userId)
-    .orderBy(desc(sql`SUM(length(${messages.content}))`)),
-);
-
-export const yearlyGaveMessageStampsRankingView = pgMaterializedView('yearly_gave_message_stamps_ranking').as((qb) =>
-  qb
-    .select({
-      year: sqlGetYear(messageStamps.createdAt).as('year'),
-      user: messageStamps.userId,
-      stamp: messageStamps.stampId,
-      count: count().as('count'),
-    })
-    .from(messageStamps)
-    .groupBy(sqlGetYear(messageStamps.createdAt), messageStamps.userId, messageStamps.stampId)
-    .orderBy(desc(count())),
-);
-
-export const yearlyReceivedMessageStampsRankingView = pgMaterializedView('yearly_received_message_stamps_ranking').as(
-  (qb) =>
-    qb
-      .select({
-        year: sqlGetYear(messageStamps.createdAt).as('year'),
-        user: messageStamps.messageUserId,
-        stamp: messageStamps.stampId,
-        count: count().as('count'),
-      })
-      .from(messageStamps)
-      .groupBy(sqlGetYear(messageStamps.createdAt), messageStamps.messageUserId, messageStamps.stampId)
-      .orderBy(desc(count())),
+export const receivedMessageStampsRankingSummary = pgTable(
+  'received_message_stamps_ranking_summary',
+  {
+    messageUser: uuid('message_user_id').primaryKey().notNull(),
+    count: integer('count').notNull(),
+  },
+  (t) => ({
+    countIndex: index('recv_stamp_rank_sum_count_idx').on(t.count),
+  }),
 );
 
 export const userGroupRelations = pgTable(

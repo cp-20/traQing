@@ -8,7 +8,6 @@ import {
   getMessagesTimeline,
   getReceivedMessageStampsRanking,
   getStampRanking,
-  getStampRelations,
   getStamps,
   getStampsMeanUsage,
   getSubscriptionRanking,
@@ -143,7 +142,6 @@ export const getTagRankingCached = memorizeWithKey(60, 'tagRanking', getTagRanki
 export const getSubscriptionRankingCached = memorizeWithKey(60, 'subscriptionRanking', getSubscriptionRanking);
 export const getStampsCached = memorizeWithKey(60, 'stamps', getStamps);
 export const getStampsMeanUsageCached = memorizeWithKey(60, 'stampsMeanUsage', getStampsMeanUsage);
-export const getStampRelationsCached = memorizeWithKey(60, 'stampRelations', getStampRelations);
 
 export const forgotCaches = () => {
   purgeCache('messages');
@@ -160,5 +158,4 @@ export const forgotCaches = () => {
   purgeCache('subscriptionRanking');
   purgeCache('stamps');
   purgeCache('stampsMeanUsage');
-  purgeCache('stampRelations');
 };

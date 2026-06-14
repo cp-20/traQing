@@ -1,4 +1,3 @@
-import type { StampRelationsQuery } from '@traq-ing/database';
 import { parseResponse } from 'hono/client';
 import useSWR from 'swr';
 import useImmutableSWR from 'swr/immutable';
@@ -109,16 +108,6 @@ export const useMeData = () => {
 
 export const useMessageStampsData = () => {
   return useImmutableSWR<Stamp[]>('/api/message-stamps', () => parseResponse(client['message-stamps'].$get()));
-};
-
-export const useStampRelationsData = (query: StampRelationsQuery) => {
-  return useImmutableSWR<{ user: string; messageUser: string; count: number }[]>('/api/stamp-relations', () =>
-    parseResponse(
-      client['stamp-relations'].$get({
-        query: { ...query, threshold: query.threshold?.toString() },
-      }),
-    ),
-  );
 };
 
 export type OpenGraph = {

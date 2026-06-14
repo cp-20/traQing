@@ -5,7 +5,6 @@ import {
   MessageContentsQuerySchema,
   MessagesQuerySchema,
   recordApiQueryMetric,
-  StampRelationsQuerySchema,
   StampsMeanUsageQuerySchema,
   StampsQuerySchema,
 } from '@traq-ing/database';
@@ -34,7 +33,6 @@ import {
   getOgInfo,
   getReceivedMessageStampsRankingCached,
   getStampRankingCached,
-  getStampRelationsCached,
   getStampsCached,
   getStampsMeanUsageCached,
   getSubscriptionRankingCached,
@@ -84,7 +82,6 @@ const databaseQueryMetricPaths = new Set([
   '/subscription-ranking',
   '/stamps',
   '/stamps-mean-usage',
-  '/stamp-relations',
 ]);
 
 const apiQueryMetricsMiddleware = createMiddleware(async (c, next) => {
@@ -211,9 +208,6 @@ const routes = app
   )
   .get('/stamps-mean-usage', zValidator('query', StampsMeanUsageQuerySchema), async (c) =>
     c.json(await getStampsMeanUsageCached(c.req.valid('query')), 200),
-  )
-  .get('/stamp-relations', zValidator('query', StampRelationsQuerySchema), async (c) =>
-    c.json(await getStampRelationsCached(c.req.valid('query')), 200),
   )
   .get('/users', cacheMiddleware, async (c) => c.json(await getUsers(), 200))
   .get('/groups', cacheMiddleware, async (c) => c.json(await getUserGroups(), 200))
