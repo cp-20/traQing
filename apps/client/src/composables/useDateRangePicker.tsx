@@ -118,7 +118,7 @@ export const useDateRangePicker = (defaultType: DateRangeType, defaultRange?: Da
         <Button variant="default" onClick={() => setOpened((o) => !o)} {...props?.buttonProps}>
           <span className="inline-flex gap-2 items-center">
             <span className="text-xs font-bold">{label}</span>
-            <span>{value ? `${formatDate(value[0])}～${formatDate(value[1])}` : '全期間'}</span>
+            {value && <span>{`${formatDate(value[0])}～${formatDate(value[1])}`}</span>}
           </span>
         </Button>
       </Popover.Target>
