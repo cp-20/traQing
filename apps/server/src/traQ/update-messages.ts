@@ -1,13 +1,14 @@
 import {
+  type DatabaseLoggerOptions,
   getLastMessageCreatedAt,
+  getLogger,
   insertMessageStamps,
   insertMessages,
-  updateMaterializedViews,
 } from '@traq-ing/database';
-import { sleep } from 'bun';
 import { api } from '@/traQ/api';
 
-export const updateMessages = async (getAll: boolean) => {
+export const updateMessages = async (getAll: boolean, options: DatabaseLoggerOptions = {}) => {
+  const logger = getLogger(options);
   const after = await (async () => {
     if (getAll) return undefined;
     const lastMessage = await getLastMessageCreatedAt();
@@ -69,9 +70,7 @@ export const updateMessages = async (getAll: boolean) => {
     offset += searched.length;
     before = searched[searched.length - 1].createdAt;
 
-    console.log(offset, searched[searched.length - 1].createdAt);
-    await sleep(100);
+    logger.info(`fetched ${offset} messages; next before=${searched[searched.length - 1].createdAt}`);
   }
-
-  await updateMaterializedViews();
+  logger.info(`finished fetching ${offset} messages`);
 };

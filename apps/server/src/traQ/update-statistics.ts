@@ -1,17 +1,18 @@
 import {
+  type DatabaseLoggerOptions,
   deleteChannelPins,
   deleteChannelSubscriptions,
   deleteTags,
   deleteUserGroupRelations,
   getChannelPins,
   getChannelSubscriptions,
+  getLogger,
   getTags,
   getUserGroupRelations,
   insertChannelPins,
   insertChannelSubscriptions,
   insertTags,
   insertUserGroupRelations,
-  updateMaterializedViews,
 } from '@traq-ing/database';
 import { sleep } from 'bun';
 import { api } from '@/traQ/api';
@@ -30,19 +31,20 @@ const chunkArray = <T>(array: T[], size = 1000) => {
   return chunks;
 };
 
-export const updateStatistics = async () => {
+export const updateStatistics = async (options: DatabaseLoggerOptions = {}) => {
+  const logger = getLogger(options);
   // users
   const userRes = await api.users.getUsers({ 'include-suspended': true });
   if (!userRes.ok) throw new Error('Failed to fetch users');
   const users = userRes.data;
-  console.log(`Successfully fetched and inserted ${users.length} users`);
+  logger.info(`fetched ${users.length} users`);
 
   // groups
   const groupRes = await api.groups.getUserGroups();
   if (!groupRes.ok) throw new Error('Failed to fetch groups');
   const groups = groupRes.data;
   const insertedUserGroupRelations = await getUserGroupRelations();
-  console.log(`Successfully fetched ${groups.length} groups`);
+  logger.info(`fetched ${groups.length} groups`);
 
   const newUserGroupRelations = groups.flatMap((group) =>
     group.members.map((user) => ({
@@ -57,9 +59,7 @@ export const updateStatistics = async () => {
     (a, b) => a.userId === b.userId && a.groupId === b.groupId,
   );
   if (userGroupRelationsDiff.added.length > 0) await insertUserGroupRelations(userGroupRelationsDiff.added);
-  console.log(`Successfully inserted ${userGroupRelationsDiff.added.length} groups`);
   if (userGroupRelationsDiff.deleted.length > 0) await deleteUserGroupRelations(userGroupRelationsDiff.deleted);
-  console.log(`Successfully deleted ${userGroupRelationsDiff.deleted.length} groups`);
 
   // tags
   const newTags = [];
@@ -75,19 +75,17 @@ export const updateStatistics = async () => {
     );
     await sleep(100);
   }
-  console.log(`Successfully fetched ${newTags.length} tags`);
+  logger.info(`fetched ${newTags.length} tags`);
   const insertedTags = await getTags();
   const tagsDiff = getDiff(insertedTags, newTags, (a, b) => a.userId === b.userId && a.name === b.name);
   if (tagsDiff.added.length > 0) await insertTags(tagsDiff.added);
-  console.log(`Successfully inserted ${tagsDiff.added.length} tags`);
   if (tagsDiff.deleted.length > 0) await deleteTags(tagsDiff.deleted);
-  console.log(`Successfully deleted ${tagsDiff.deleted.length} tags`);
 
   // channels
   const channelRes = await api.channels.getChannels();
   if (!channelRes.ok) throw new Error('Failed to fetch channels');
   const channels = channelRes.data.public;
-  console.log(`Successfully fetched ${channels.length} channels`);
+  logger.info(`fetched ${channels.length} channels`);
 
   // channel subscriptions
   const newChannelSubscriptions = [];
@@ -104,7 +102,7 @@ export const updateStatistics = async () => {
       );
     } catch (err) {
       // 403エラーの場合はスキップ
-      console.error(`Failed to fetch channel subscriptions for channel ${channel.id}:`, err);
+      logger.info(`failed to fetch channel subscriptions for channel ${channel.id}: ${String(err)}`);
     }
     await sleep(100);
   }
@@ -118,9 +116,7 @@ export const updateStatistics = async () => {
   for (const chunk of chunkArray(channelSubscriptionsDiff.added)) {
     await insertChannelSubscriptions(chunk);
   }
-  console.log(`Successfully inserted ${channelSubscriptionsDiff.added.length} channel subscriptions`);
   if (channelSubscriptionsDiff.deleted.length > 0) await deleteChannelSubscriptions(channelSubscriptionsDiff.deleted);
-  console.log(`Successfully deleted ${channelSubscriptionsDiff.deleted.length} channel subscriptions`);
 
   // channel pins
   const newChannelPins = [];
@@ -145,9 +141,5 @@ export const updateStatistics = async () => {
   for (const chunk of chunkArray(channelPinsDiff.added)) {
     await insertChannelPins(chunk);
   }
-  console.log(`Successfully inserted ${channelPinsDiff.added.length} channel pins`);
   if (channelPinsDiff.deleted.length > 0) await deleteChannelPins(channelPinsDiff.deleted);
-  console.log(`Successfully deleted ${channelPinsDiff.deleted.length} channel pins`);
-
-  await updateMaterializedViews();
 };

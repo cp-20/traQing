@@ -15,7 +15,8 @@
     "start": "bun run ./src/index.ts",
     "update-messages": "bun run ./src/traQ/scripts/update-messages.ts",
     "update-all-messages": "bun run ./src/traQ/scripts/update-all-messages.ts",
-    "update-statistics": "bun run ./src/traQ/scripts/update-statistics.ts"
+    "update-statistics": "bun run ./src/traQ/scripts/update-statistics.ts",
+    "rebuild-ranking-summaries": "bun run ./src/traQ/scripts/rebuild-ranking-summaries.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "0.8.0",

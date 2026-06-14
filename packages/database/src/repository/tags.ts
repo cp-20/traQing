@@ -24,13 +24,16 @@ export const getTagRanking = async (groupBy: 'user' | 'tag') => {
 };
 
 export const insertTags = async (tags: { userId: string; name: string }[]) => {
-  await db.insert(schema.tags).values(tags).onConflictDoNothing().returning({ userId: schema.tags.userId }).execute();
+  if (tags.length === 0) return;
+
+  await db.insert(schema.tags).values(tags).onConflictDoNothing().execute();
 };
 
 export const deleteTags = async (tags: { userId: string; name: string }[]) => {
+  if (tags.length === 0) return;
+
   await db
     .delete(schema.tags)
     .where(or(...tags.map((tag) => and(eq(schema.tags.userId, tag.userId), eq(schema.tags.name, tag.name)))))
-    .returning({ userId: schema.tags.userId })
     .execute();
 };

@@ -2,16 +2,66 @@ import { and, asc, count, desc, eq, gt, lt, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import * as schema from '@/schema';
-import { isYearQuery, queryBooleanSchema, sqlGetDate, sqlGetHour, sqlGetMonth } from '@/util';
+import { queryBooleanSchema, sqlGetDate, sqlGetHour, sqlGetMonth } from '@/util';
 
 type Message = typeof schema.messages.$inferSelect;
+
+const incrementMap = <K>(map: Map<K, number>, key: K, increment = 1) => {
+  map.set(key, (map.get(key) ?? 0) + increment);
+};
+
 export const insertMessages = async (messages: Message[]) => {
-  await db
-    .insert(schema.messages)
-    .values(messages)
-    .onConflictDoNothing()
-    .returning({ id: schema.messages.id })
-    .execute();
+  if (messages.length === 0) return [];
+
+  return await db.transaction(async (tx) => {
+    const insertedMessages = await tx
+      .insert(schema.messages)
+      .values(messages)
+      .onConflictDoNothing()
+      .returning()
+      .execute();
+
+    if (insertedMessages.length === 0) return insertedMessages;
+
+    const channelCounts = new Map<string, number>();
+    const userCounts = new Map<string, number>();
+    const monthCounts = new Map<string, number>();
+
+    for (const message of insertedMessages) {
+      const month = message.createdAt.toISOString().slice(0, 7);
+
+      incrementMap(channelCounts, message.channelId);
+      incrementMap(userCounts, message.userId);
+      incrementMap(monthCounts, month);
+    }
+
+    await tx
+      .insert(schema.channelMessageRankingSummary)
+      .values([...channelCounts].map(([channel, count]) => ({ channel, count })))
+      .onConflictDoUpdate({
+        target: schema.channelMessageRankingSummary.channel,
+        set: { count: sql`${schema.channelMessageRankingSummary.count} + excluded.count` },
+      })
+      .execute();
+    await tx
+      .insert(schema.messagesRankingSummary)
+      .values([...userCounts].map(([user, count]) => ({ user, count })))
+      .onConflictDoUpdate({
+        target: schema.messagesRankingSummary.user,
+        set: { count: sql`${schema.messagesRankingSummary.count} + excluded.count` },
+      })
+      .execute();
+    await tx
+      .insert(schema.messagesMonthlyTimelineSummary)
+      .values([...monthCounts].map(([month, count]) => ({ month, count })))
+      .onConflictDoUpdate({
+        target: schema.messagesMonthlyTimelineSummary.month,
+        set: { count: sql`${schema.messagesMonthlyTimelineSummary.count} + excluded.count` },
+      })
+      .execute();
+
+    return insertedMessages;
+  });
 };
 
 export const MessagesQuerySchema = z
@@ -85,83 +135,6 @@ export const getMessages = async (query: MessagesQuery): GetMessagesResult<Messa
     query.isBot !== undefined && eq(schema.messages.isBot, query.isBot),
   ];
 
-  if (isYearQuery(query)) {
-    const year = query.after.toISOString().slice(0, 4);
-
-    if (
-      query.groupBy === 'channel' &&
-      (query.target ?? 'count') === 'count' &&
-      (query.orderBy ?? 'target') === 'target' &&
-      !query.userId &&
-      query.channelId !== undefined &&
-      !query.isBot
-    ) {
-      const results = await db
-        .select({
-          channel: schema.yearlyChannelMessageRankingView.channel,
-          count: schema.yearlyChannelMessageRankingView.count,
-        })
-        .from(schema.yearlyChannelMessageRankingView)
-        .where(
-          and(
-            eq(schema.yearlyChannelMessageRankingView.year, year),
-            eq(schema.yearlyChannelMessageRankingView.channel, query.channelId),
-          ),
-        )
-        .orderBy(order(schema.yearlyChannelMessageRankingView.count))
-        .limit(Math.min(query?.limit ?? 10000, 10000))
-        .offset(query?.offset ?? 0)
-        .execute();
-
-      return results;
-    }
-
-    if (
-      query.groupBy === 'user' &&
-      (query.target ?? 'count') === 'count' &&
-      (query.orderBy ?? 'target') === 'target' &&
-      !query.userId &&
-      !query.channelId &&
-      !query.isBot
-    ) {
-      const results = await db
-        .select({
-          user: schema.yearlyMessagesRankingView.user,
-          count: schema.yearlyMessagesRankingView.count,
-        })
-        .from(schema.yearlyMessagesRankingView)
-        .where(eq(schema.yearlyMessagesRankingView.year, year))
-        .orderBy(order(schema.yearlyMessagesRankingView.count))
-        .limit(Math.min(query?.limit ?? 10000, 10000))
-        .offset(query?.offset ?? 0)
-        .execute();
-
-      return results;
-    }
-
-    if (
-      query.groupBy === 'user' &&
-      query.target === 'contentSum' &&
-      !query.userId &&
-      !query.channelId &&
-      !query.isBot
-    ) {
-      const results = await db
-        .select({
-          user: schema.yearlyMessageLengthRankingView.user,
-          contentSum: schema.yearlyMessageLengthRankingView.contentSum,
-        })
-        .from(schema.yearlyMessageLengthRankingView)
-        .where(eq(schema.yearlyMessageLengthRankingView.year, year))
-        .orderBy(order(schema.yearlyMessageLengthRankingView.contentSum))
-        .limit(Math.min(query?.limit ?? 10000, 10000))
-        .offset(query?.offset ?? 0)
-        .execute();
-
-      return results;
-    }
-  }
-
   const initialQuery = db
     .select({
       ...(query.groupBy ? { [query.groupBy]: select } : {}),
@@ -227,5 +200,10 @@ export const getLastMessageCreatedAt = async () => {
 };
 
 export const dropMessages = async () => {
-  await db.delete(schema.messages).execute();
+  await db.transaction(async (tx) => {
+    await tx.delete(schema.channelMessageRankingSummary).execute();
+    await tx.delete(schema.messagesRankingSummary).execute();
+    await tx.delete(schema.messagesMonthlyTimelineSummary).execute();
+    await tx.delete(schema.messages).execute();
+  });
 };
