@@ -111,9 +111,17 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
   const date = new Date(message.createdAt);
   const formattedDate = formatDate(date);
   const aggregatedStamps = message.stamps.reduce((acc, s) => {
-    acc.set(s.stampId, (acc.get(s.stampId) ?? 0) + s.count);
+    const current = acc.get(s.stampId);
+    const createdAt = new Date(s.createdAt).getTime();
+    acc.set(s.stampId, {
+      count: (current?.count ?? 0) + s.count,
+      firstCreatedAt: current === undefined ? createdAt : Math.min(current.firstCreatedAt, createdAt),
+    });
     return acc;
-  }, new Map<string, number>());
+  }, new Map<string, { count: number; firstCreatedAt: number }>());
+  const sortedStamps = [...aggregatedStamps.entries()].sort(
+    ([aStampId, a], [bStampId, b]) => a.firstCreatedAt - b.firstCreatedAt || aStampId.localeCompare(bStampId),
+  );
 
   return (
     <div className="traq-message-card p-4 rounded-md flex flex-col">
@@ -136,7 +144,7 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
         </div>
       </div>
       <div className="flex gap-1 flex-wrap">
-        {[...aggregatedStamps.entries()].map(([stampId, count]) => (
+        {sortedStamps.map(([stampId, { count }]) => (
           <div className="traq-message-stamp flex items-center gap-1 px-2 py-1 rounded" key={stampId}>
             <StampImage stampId={stampId} size={16} className="size-4" />
             <span className="font-semibold text-sm">{count}</span>
