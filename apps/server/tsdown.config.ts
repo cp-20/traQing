@@ -4,7 +4,5 @@ export default defineConfig({
   entry: ['src/index.ts'],
   sourcemap: true,
   format: ['esm'],
-  dts: {
-    resolver: 'tsc',
-  },
+  dts: true,
 });
