@@ -7,7 +7,7 @@ type PeriodBadgeProps = {
 };
 
 export const PeriodBadge: FC<PeriodBadgeProps> = ({ kind, label }) => (
-  <Badge color={kind === 'selected' ? 'blue' : 'cyan'} variant="light">
+  <Badge style={{ flexShrink: 0 }} color={kind === 'selected' ? 'blue' : 'cyan'} variant="light">
     {label ?? (kind === 'selected' ? '選択期間' : '全期間')}
   </Badge>
 );

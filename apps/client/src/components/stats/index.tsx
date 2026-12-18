@@ -11,15 +11,24 @@ export type StatProps = {
   unit?: ReactNode;
   annotation?: ReactNode;
   periodLabel?: ReactNode;
+  periodKind?: 'all' | 'selected';
 };
 
-export const Stat: FC<StatProps> = ({ label, value, unit, annotation, valueProps, periodLabel }) => {
+export const Stat: FC<StatProps> = ({
+  label,
+  value,
+  unit,
+  annotation,
+  valueProps,
+  periodLabel,
+  periodKind = 'all',
+}) => {
   return (
-    <Card className="h-32">
+    <Card className="traqing-stat-card h-32">
       <div className="flex h-full flex-col justify-between">
-        <div className="flex justify-between items-center">
+        <div className="traqing-stat-heading flex justify-between items-center gap-1">
           <div className="traqing-stat-label text-sm font-semibold">{label}</div>
-          <PeriodBadge kind="all" label={periodLabel} />
+          <PeriodBadge kind={periodKind} label={periodLabel} />
         </div>
         <div>
           <span {...valueProps} className={clsx(valueProps?.className, 'traqing-stat-value text-4xl font-semibold')}>
@@ -27,25 +36,21 @@ export const Stat: FC<StatProps> = ({ label, value, unit, annotation, valueProps
           </span>
           {unit && <span>{unit}</span>}
         </div>
-        {annotation && <div className="text-sm mt-1">{annotation}</div>}
+        <div className="text-sm mt-1 min-h-5">{annotation}</div>
       </div>
     </Card>
   );
 };
 
-export type StatSkeletonProps = {
-  label: ReactNode;
-  periodLabel?: ReactNode;
-};
+export type StatSkeletonProps = Pick<StatProps, 'label' | 'periodLabel' | 'periodKind'>;
 
-export const StatSkeleton: FC<StatSkeletonProps> = ({ label, periodLabel }) => (
+export const StatSkeleton: FC<StatSkeletonProps> = (props) => (
   <Stat
-    label={label}
-    periodLabel={periodLabel}
+    {...props}
     value={
-      <div className="h-10 flex items-center">
-        <Skeleton h={32} />
-      </div>
+      <span className="h-10 flex items-center">
+        <Skeleton component="span" h={28} />
+      </span>
     }
     annotation={
       <div className="h-5 flex items-center">

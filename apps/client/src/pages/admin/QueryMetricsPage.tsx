@@ -1,25 +1,20 @@
-import { Alert, Badge, Group, Select, SimpleGrid, Stack, Table, Text, UnstyledButton } from '@mantine/core';
+import { Alert, Badge, Group, Select, SimpleGrid, Skeleton, Stack, Table, Text, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconChevronUp, IconSelector, IconServerBolt } from '@tabler/icons-react';
-import { type CSSProperties, type FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type FC, useEffect, useMemo, useState } from 'react';
+import { useLoaderData } from 'react-router';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
-
-type QueryMetric = {
-  id: string;
-  method: string;
-  path: string;
-  query: string;
-  count: number;
-  totalDurationMs: number;
-  averageDurationMs: number;
-  p99DurationMs: number;
-  histogram: Array<{ label: string; count: number }>;
-};
-
-type Limit = '10' | '20' | '50' | '100';
-type Period = '15m' | '1h' | '6h' | '24h' | '7d' | 'all';
-type SortBy = 'count' | 'totalDurationMs' | 'averageDurationMs' | 'p99DurationMs';
-type SortOrder = 'asc' | 'desc';
+import {
+  defaults,
+  fetchMetrics,
+  type Limit,
+  type MetricFilters,
+  type Period,
+  type QueryMetric,
+  type queryMetricsLoader,
+  type SortBy,
+  type SortOrder,
+} from './queryMetrics';
 
 const formatMs = (value: number) => `${Math.round(value).toLocaleString()}ms`;
 
@@ -38,23 +33,6 @@ const limitOptions: { label: string; value: Limit }[] = [
   { label: '50', value: '50' },
   { label: '100', value: '100' },
 ];
-
-const periodMs: Record<Exclude<Period, 'all'>, number> = {
-  '15m': 15 * 60 * 1000,
-  '1h': 60 * 60 * 1000,
-  '6h': 6 * 60 * 60 * 1000,
-  '24h': 24 * 60 * 60 * 1000,
-  '7d': 7 * 24 * 60 * 60 * 1000,
-};
-
-const getPeriodQuery = (period: Period) => {
-  if (period === 'all') return {};
-  const now = new Date();
-  return {
-    after: new Date(now.getTime() - periodMs[period]).toISOString(),
-    before: now.toISOString(),
-  };
-};
 
 const parseQuery = (query: string) => {
   const params = new URLSearchParams(query);
@@ -171,12 +149,12 @@ const SortHeader: FC<SortHeaderProps> = ({ active, children, onClick, order }) =
 };
 
 export const QueryMetricsPage: FC = () => {
-  const [limit, setLimit] = useState<Limit>('20');
-  const [period, setPeriod] = useState<Period>('24h');
-  const [sortBy, setSortBy] = useState<SortBy>('totalDurationMs');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  const { initial } = useLoaderData<typeof queryMetricsLoader>();
+  const [filters, setFilters] = useState<MetricFilters>();
+  const current = filters ?? defaults;
+  const { limit, period, sortBy, sortOrder } = current;
   const [metrics, setMetrics] = useState<QueryMetric[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const summary = useMemo(() => {
@@ -192,45 +170,24 @@ export const QueryMetricsPage: FC = () => {
 
   const summaryAverageDurationMs = summary.count === 0 ? 0 : summary.totalDurationMs / summary.count;
 
-  const load = useCallback(
-    async (signal?: AbortSignal) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const params = new URLSearchParams({ limit, sortBy, order: sortOrder });
-        const periodQuery = getPeriodQuery(period);
-        if (periodQuery.after) params.set('after', periodQuery.after);
-        if (periodQuery.before) params.set('before', periodQuery.before);
-        const res = await fetch(`/api/admin/query-metrics?${params.toString()}`, { signal });
-        if (!res.ok) throw new Error('集計の取得に失敗しました');
-        setMetrics((await res.json()) as QueryMetric[]);
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setError(err instanceof Error ? err.message : '集計の取得に失敗しました');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [limit, period, sortBy, sortOrder],
-  );
-
-  const updateSort = (nextSortBy: SortBy) => {
-    if (sortBy === nextSortBy) {
-      setSortOrder((order) => (order === 'asc' ? 'desc' : 'asc'));
-      return;
-    }
-    setSortBy(nextSortBy);
-    setSortOrder('desc');
+  const updateSort = (next: SortBy) => {
+    const order = sortBy === next && sortOrder === 'desc' ? 'asc' : 'desc';
+    setFilters({ ...current, sortBy: next, sortOrder: order });
   };
 
   useEffect(() => {
-    const abortController = new AbortController();
-    load(abortController.signal);
-
-    return () => {
-      abortController.abort();
-    };
-  }, [load]);
+    const controller = new AbortController();
+    const response = filters ? fetchMetrics(filters, controller.signal) : initial;
+    setLoading(true);
+    setError(null);
+    response.then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.metrics) setMetrics(result.metrics);
+      if (result.error) setError(result.error);
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [filters, initial]);
 
   return (
     <Container>
@@ -245,14 +202,14 @@ export const QueryMetricsPage: FC = () => {
             label="表示件数"
             data={limitOptions}
             value={limit}
-            onChange={(v) => setLimit((v ?? '20') as Limit)}
+            onChange={(v) => setFilters({ ...current, limit: (v ?? defaults.limit) as Limit })}
             allowDeselect={false}
           />
           <Select
             label="集計期間"
             data={periodOptions}
             value={period}
-            onChange={(v) => setPeriod((v ?? '24h') as Period)}
+            onChange={(v) => setFilters({ ...current, period: (v ?? defaults.period) as Period })}
             allowDeselect={false}
           />
         </SimpleGrid>
@@ -307,7 +264,13 @@ export const QueryMetricsPage: FC = () => {
         <Stack gap="sm">
           <Text fw={700}>総時間が大きいクエリ</Text>
           <div className="traqing-table-wrap">
-            <Table className="traqing-table" miw={1160} verticalSpacing="xs">
+            <Table className="traqing-table [overflow-wrap:anywhere]" layout="fixed" miw={1160} verticalSpacing="xs">
+              <colgroup>
+                <col style={{ width: '16%' }} />
+                <col style={{ width: '22%' }} />
+                <col span={4} style={{ width: '10%' }} />
+                <col style={{ width: '22%' }} />
+              </colgroup>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>API</Table.Th>
@@ -348,6 +311,15 @@ export const QueryMetricsPage: FC = () => {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody className={loading ? 'traqing-query-content-loading' : undefined}>
+                {loading &&
+                  !metrics.length &&
+                  Array.from({ length: 4 }, (_, i) => (
+                    <Table.Tr key={i}>
+                      <Table.Td colSpan={7}>
+                        <Skeleton height={110} />
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
                 {metrics.map((metric) => (
                   <Table.Tr key={metric.id}>
                     <Table.Td>

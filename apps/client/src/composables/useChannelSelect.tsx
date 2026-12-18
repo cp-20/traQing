@@ -23,23 +23,15 @@ export const ChannelSelect: FC<Props> = ({ reducer, textInputProps }) => {
   const { setChannelId } = reducer.actions;
   const [keyword, setKeyword] = useState<string>('');
   const [opened, setOpened] = useState(false);
-  const { channels, getChannelName, getChannelId } = useChannels();
+  const { channels, getChannelName, getChannelId } = useChannels(opened || reducer.state.channelId !== null);
 
-  const channelNameSet = useMemo(() => new Set(channels?.map((c) => getChannelName(c.id))), [channels, getChannelName]);
-
-  const filteredChannels = useMemo(() => channels && searchChannels(channels, keyword), [channels, keyword]);
-  const currentChannel = useMemo(
-    () => channels?.find((c) => c.id === reducer.state.channelId),
-    [channels, reducer.state.channelId],
+  const filteredChannels = useMemo(
+    () => (opened && channels ? searchChannels(channels, keyword) : undefined),
+    [opened, channels, keyword],
   );
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 外部から setChannelId された時の処理
   useEffect(() => {
-    if (!channels) return;
-    if (currentChannel && getChannelName(currentChannel.id) !== keyword) {
-      setKeyword(getChannelName(currentChannel.id) ?? '');
-    }
-  }, [currentChannel, channels, getChannelName]);
+    if (!opened) setKeyword(reducer.state.channelId ? (getChannelName(reducer.state.channelId) ?? '') : '');
+  }, [opened, reducer.state.channelId, getChannelName]);
 
   return (
     <div>
@@ -53,11 +45,8 @@ export const ChannelSelect: FC<Props> = ({ reducer, textInputProps }) => {
             onBlur={(e) => {
               if (e.relatedTarget?.classList.contains('channel-select-button')) return;
               setOpened(false);
-              if (channelNameSet.has(e.target.value)) {
-                setChannelId(getChannelId(e.target.value) ?? '');
-              } else {
-                setKeyword(reducer.state.channelId ? (getChannelName(reducer.state.channelId) ?? '') : '');
-              }
+              const id = getChannelId(e.target.value);
+              if (id) setChannelId(id);
               if (e.target.value === '') setChannelId(null);
             }}
             onChange={(e) => {
@@ -68,6 +57,11 @@ export const ChannelSelect: FC<Props> = ({ reducer, textInputProps }) => {
         </Popover.Target>
         <Popover.Dropdown>
           <ScrollArea.Autosize type="scroll" mah={320} className="-my-3 -mx-4">
+            {!channels && (
+              <div role="status" className="px-4 py-1">
+                読み込み中…
+              </div>
+            )}
             {filteredChannels?.length === 0 && (
               <div className="text-gray-400 px-4 py-1">チャンネルが見つかりません</div>
             )}

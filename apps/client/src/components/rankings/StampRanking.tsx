@@ -4,6 +4,7 @@ import { type FC, Fragment, useMemo } from 'react';
 import { RankingItemSkeleton } from '@/components/rankings';
 import { StampRankingItem } from '@/components/rankings/stamp';
 import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePicker';
+import { useMessageStampsData } from '@/hooks/useServerData';
 import { useStamps } from '@/hooks/useStamps';
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export const StampRanking: FC<Props> = ({ range, channelId, gaveUserId, receivedUserId, limit }) => {
+  useMessageStampsData();
   const query = useMemo(
     () =>
       ({
@@ -33,7 +35,7 @@ export const StampRanking: FC<Props> = ({ range, channelId, gaveUserId, received
 
   if (loading && stamps.length === 0) {
     return (
-      <div className="flex flex-col">
+      <div className="traqing-ranking-loading flex flex-col" aria-busy="true">
         {[...Array(limit ?? 10)].map((_, i) => (
           <RankingItemSkeleton key={i} rank={i + 1} />
         ))}

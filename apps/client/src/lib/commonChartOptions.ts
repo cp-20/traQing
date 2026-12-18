@@ -6,7 +6,7 @@ export const mergeOptions = <T extends ChartOptions, K extends ChartOptions>(opt
 
 export const commonChartOptions = {
   font: {
-    family: 'Noto Sans JP',
+    family: 'Noto Sans JP, Noto Sans CJK JP, sans-serif',
   },
   responsive: true,
   maintainAspectRatio: false,

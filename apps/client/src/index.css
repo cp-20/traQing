@@ -1,11 +1,10 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..700&display=swap")
-  layer(base);
-
 @import "tailwindcss";
 @config "../tailwind.config.js";
 
 body {
-  font-family: "Noto Sans JP", sans-serif;
+  font-family:
+    "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI",
+    sans-serif;
   font-optical-sizing: auto;
   font-style: normal;
   color: light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-0));
@@ -15,7 +14,22 @@ body {
   );
 }
 
+/* 集計の行数が決まるまで後続のカードを仮の位置に表示しない。
+   親の変数で表示を戻し、並列で集計中も各カードのサイズを確保する。 */
+@utility ranking-stack {
+  &:has(.traqing-ranking-loading) {
+    --ranking-following: hidden;
+  }
+
+  & > .traqing-ranking-loading ~ *,
+  & > :has(.traqing-ranking-loading) ~ * {
+    visibility: var(--ranking-following, inherit);
+  }
+}
+
 .traqing-ranking-row {
+  min-height: calc(2.5rem + 1px);
+  line-height: 1.5;
   border-top: 1px solid
     light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
 }
@@ -57,15 +71,26 @@ body {
   }
 }
 
+.traqing-stat-card {
+  container-type: inline-size;
+}
+
 .traqing-stat-value {
+  font-size: clamp(1.25rem, 21cqi, 2.25rem);
+  line-height: 1.1;
   color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-gray-0));
 }
 
-.traqing-loading-overlay {
-  background: light-dark(
-    var(--mantine-color-gray-1),
-    var(--mantine-color-dark-9)
-  );
+@container (max-width: 12rem) {
+  .traqing-stat-heading {
+    min-height: 2.125rem;
+  }
+
+  .traqing-stat-label {
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
 }
 
 .traqing-loading-host {

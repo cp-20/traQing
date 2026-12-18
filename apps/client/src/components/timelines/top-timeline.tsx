@@ -1,5 +1,5 @@
 import { Chart as ChartJS, type ChartOptions, Legend } from 'chart.js';
-import type { FC } from 'react';
+import { type FC, memo } from 'react';
 import { Line } from 'react-chartjs-2';
 import { commonTimelineChartOptions } from '@/components/timelines/common';
 import { mergeOptions } from '@/lib/commonChartOptions';
@@ -40,7 +40,7 @@ type TimelineViewProps = {
   datasets: { label: string; data: number[] }[];
 };
 
-export const TimelineView: FC<TimelineViewProps> = ({ labels, datasets }) => {
+export const TimelineView: FC<TimelineViewProps> = memo(({ labels, datasets }) => {
   const data = {
     labels,
     datasets: datasets.map(({ label, data }, i) => ({
@@ -52,4 +52,4 @@ export const TimelineView: FC<TimelineViewProps> = ({ labels, datasets }) => {
   };
 
   return <Line data={data} options={options} height={300} />;
-};
+});

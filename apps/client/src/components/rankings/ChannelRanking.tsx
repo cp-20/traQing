@@ -4,13 +4,13 @@ import { IconChevronDown } from '@tabler/icons-react';
 import type { MessagesQuery, StampsQuery } from '@traq-ing/database';
 import clsx from 'clsx';
 import type { FC } from 'react';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { RankingItemSkeleton } from '@/components/rankings';
 import { ChannelRankingItemWithSubscription, ChannelRankingItemWithUsers } from '@/components/rankings/channel';
 import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePicker';
 import { useChannels } from '@/hooks/useChannels';
 import { useMessages } from '@/hooks/useMessages';
-import { useSubscriptionRanking } from '@/hooks/useServerData';
+import { useChannelsData, useSubscriptionRanking, useUsersData } from '@/hooks/useServerData';
 import { useStamps } from '@/hooks/useStamps';
 import { useSubscriptions } from '@/hooks/useSubscriptions';
 
@@ -23,11 +23,13 @@ type RankingViewProps = {
 };
 
 const RankingView: FC<RankingViewProps> = ({ range, loading, data, limit, onlyTopUsers = true }) => {
+  useChannelsData();
+  useUsersData();
   if (loading && data.length === 0) {
     return (
-      <div className="flex flex-col">
+      <div className="traqing-ranking-loading flex flex-col" aria-busy="true">
         {[...Array(limit)].map((_, i) => (
-          <RankingItemSkeleton key={i} rank={i + 1} />
+          <RankingItemSkeleton key={i} rank={i + 1} variant={onlyTopUsers ? undefined : 'members'} />
         ))}
       </div>
     );
@@ -36,16 +38,16 @@ const RankingView: FC<RankingViewProps> = ({ range, loading, data, limit, onlyTo
   return (
     <div className={clsx('flex flex-col', loading && 'opacity-80')}>
       {data.map((row, i) => (
-        <Fragment key={row.channel}>
-          <ChannelRankingItemWithUsers
-            range={range}
-            channelId={row.channel}
-            rank={i + 1}
-            value={row.count}
-            rate={row.count / data[0].count}
-            onlyTop={onlyTopUsers}
-          />
-        </Fragment>
+        <ChannelRankingItemWithUsers
+          key={row.channel}
+          pending={loading}
+          range={range}
+          channelId={row.channel}
+          rank={i + 1}
+          value={row.count}
+          rate={row.count / data[0].count}
+          onlyTop={onlyTopUsers}
+        />
       ))}
     </div>
   );
@@ -136,7 +138,7 @@ export const MessagesChannelRankingWithSubscription: FC<MessagesChannelRankingPr
     return (
       <div className="flex flex-col">
         {[...Array(initialLimit)].map((_, i) => (
-          <RankingItemSkeleton key={i} rank={i + 1} />
+          <RankingItemSkeleton key={i} rank={i + 1} variant="subscription" />
         ))}
       </div>
     );
@@ -146,17 +148,16 @@ export const MessagesChannelRankingWithSubscription: FC<MessagesChannelRankingPr
     <div className={clsx('space-y-2', loading && 'opacity-80')}>
       <div className="flex flex-col">
         {filteredMessages.map((row) => (
-          <Fragment key={row.channel}>
-            <ChannelRankingItemWithSubscription
-              channelName={getChannelName(row.channel)}
-              channelId={row.channel}
-              currentLevel={getSubscriptionLevel(row.channel)}
-              setSubscriptionLevel={setSubscriptionLevel}
-              rank={row.rank}
-              value={row.count}
-              rate={totalMessagesCount === 0 ? 0 : row.count / totalMessagesCount}
-            />
-          </Fragment>
+          <ChannelRankingItemWithSubscription
+            key={row.channel}
+            channelName={getChannelName(row.channel)}
+            channelId={row.channel}
+            currentLevel={getSubscriptionLevel(row.channel)}
+            setSubscriptionLevel={setSubscriptionLevel}
+            rank={row.rank}
+            value={row.count}
+            rate={totalMessagesCount === 0 ? 0 : row.count / totalMessagesCount}
+          />
         ))}
       </div>
       {hasMore && (
@@ -213,11 +214,11 @@ type SubscribersChannelRankingProps = {
 };
 
 export const SubscribersChannelRanking: FC<SubscribersChannelRankingProps> = ({ limit }) => {
-  const { data: ranking } = useSubscriptionRanking('channel');
+  const { data: ranking, isLoading } = useSubscriptionRanking('channel');
 
   return (
     <RankingView
-      loading={ranking === undefined}
+      loading={isLoading}
       data={ranking?.slice(0, limit ?? 10).map((r) => ({ channel: r.group, count: r.count })) ?? []}
       limit={limit ?? 10}
     />

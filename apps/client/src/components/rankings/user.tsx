@@ -20,7 +20,7 @@ export const UserRankingItem: FC<UserRankingItemProps> = ({ userId, rank, value,
   const { getUserFromId } = useUsers();
 
   const user = getUserFromId(userId);
-  if (user === undefined) return <RankingItemSkeleton rank={rank} />;
+  if (user === undefined) return <RankingItemSkeleton rank={rank} variant="user" />;
 
   return (
     <RankingItemWithLink to={`/users/${encodeURIComponent(user.name)}`}>

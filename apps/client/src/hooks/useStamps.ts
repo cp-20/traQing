@@ -1,5 +1,5 @@
 import type { StampsQuery } from '@traq-ing/database';
-import { useEffect, useState } from 'react';
+import useSWR from 'swr';
 import { client } from '@/features/api';
 
 type Result<Q extends StampsQuery> = {
@@ -19,48 +19,25 @@ export const fetchStamps = async <Q extends StampsQuery>(query: Q) => {
   const res = await client.stamps.$get({
     query: normalizeStampsQuery(query),
   });
+  if (!res.ok) throw new Error(`stamps ${res.status}`);
   return (await res.json()) as Result<Q>[];
 };
 
+const empty: never[] = [];
+
 export const useStamps = <Q extends StampsQuery>(query: Q) => {
-  const [stamps, setStamps] = useState<Result<Q>[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    const request = async () => {
-      const data = await fetchStamps(query);
-      setStamps(data);
-      setLoading(false);
-    };
-
-    request();
-  }, [query]);
-
-  return { stamps, loading };
+  const { data, isLoading } = useSWR(['stamps', query], () => fetchStamps(query), {
+    keepPreviousData: true,
+    revalidateOnFocus: false,
+  });
+  return { stamps: data ?? empty, loading: isLoading };
 };
 
 export const useStampsByMultipleQueries = <Q extends StampsQuery>(queries: Q[]) => {
-  const [stamps, setStamps] = useState<Result<Q>[][]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    const fetchStamps = async () => {
-      const res = await Promise.all(
-        queries.map((query) =>
-          client.stamps.$get({
-            query: normalizeStampsQuery(query),
-          }),
-        ),
-      );
-      const json = (await Promise.all(res.filter((r) => r.ok).map((r) => r.json()))) as Result<Q>[][];
-      setStamps(json);
-      setLoading(false);
-    };
-
-    fetchStamps();
-  }, [queries]);
-
-  return { stamps, loading };
+  const { data, isLoading } = useSWR(
+    queries.length ? ['stamps/series', queries] : null,
+    () => Promise.all(queries.map((query) => fetchStamps(query).catch(() => empty))),
+    { revalidateOnFocus: false },
+  );
+  return { stamps: data ?? empty, loading: isLoading };
 };

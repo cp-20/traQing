@@ -17,14 +17,14 @@ const SearchGroupBlock: FC = () => {
   return (
     <div className="space-y-4">
       <TextInput placeholder="グループ名" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-      <div className="traqing-search-list h-96 overflow-y-scroll">
+      <div className="traqing-search-list h-44 lg:h-96 overflow-y-scroll">
         {filteredGroups?.slice(0, 100).map((group) => (
           <Link
             key={group.id}
             to={`/groups/${group.name}`}
             className="traqing-search-row flex items-center gap-2 px-4 py-2 transition-colors duration-150"
           >
-            <span>@{group.name}</span>
+            <span className="truncate">@{group.name}</span>
           </Link>
         )) ??
           [...Array(10)].map((_, i) => (
@@ -48,31 +48,34 @@ export const GroupOverviewPage: FC = () => {
         <span>グループ</span>
       </ContainerTitle>
 
-      <Card>
-        <Group justify="space-between" mb="sm">
-          <Title order={2} size="h4">
-            メンバー数ランキング
-          </Title>
-          <Text size="sm" c="dimmed">
-            現在値
-          </Text>
-        </Group>
-        <GroupMembersRanking limit={20} />
-      </Card>
-
-      <Card>
-        <Stack gap="sm">
-          <Group justify="space-between">
+      {/* 検索欄をランキング件数に左右されない位置に置く。 */}
+      <div className="grid gap-5 lg:grid-cols-2 items-start">
+        <Card className="min-w-0 max-lg:order-last">
+          <Group justify="space-between" mb="sm">
             <Title order={2} size="h4">
-              グループ検索
+              メンバー数ランキング
             </Title>
             <Text size="sm" c="dimmed">
-              全グループ
+              現在値
             </Text>
           </Group>
-          <SearchGroupBlock />
-        </Stack>
-      </Card>
+          <GroupMembersRanking limit={20} />
+        </Card>
+
+        <Card className="min-w-0">
+          <Stack gap="sm">
+            <Group justify="space-between">
+              <Title order={2} size="h4">
+                グループ検索
+              </Title>
+              <Text size="sm" c="dimmed">
+                全グループ
+              </Text>
+            </Group>
+            <SearchGroupBlock />
+          </Stack>
+        </Card>
+      </div>
     </Container>
   );
 };

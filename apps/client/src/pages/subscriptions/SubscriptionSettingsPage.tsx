@@ -1,4 +1,4 @@
-import { Group, RingProgress, SegmentedControl, Stack, Text, Title } from '@mantine/core';
+import { Group, RingProgress, SegmentedControl, Skeleton, Stack, Text, Title } from '@mantine/core';
 import type { MessagesQuery } from '@traq-ing/database';
 import type { FC } from 'react';
 import { useMemo, useState } from 'react';
@@ -11,7 +11,7 @@ import { useMessages } from '@/hooks/useMessages';
 import { useSubscriptions } from '@/hooks/useSubscriptions';
 
 const SubscriptionRate: FC<{ range?: DateRange }> = ({ range }) => {
-  const { getSubscriptionLevel } = useSubscriptions();
+  const { getSubscriptionLevel, subscriptions } = useSubscriptions();
   const query = useMemo(
     () =>
       ({
@@ -23,17 +23,19 @@ const SubscriptionRate: FC<{ range?: DateRange }> = ({ range }) => {
       }) satisfies MessagesQuery,
     [range],
   );
-  const { messages } = useMessages(query);
-  const allMessagesCount = messages.map((m) => m.count).reduce((a, b) => a + b, 0);
-  const subscribedCount = messages
-    .filter((m) => getSubscriptionLevel(m.channel) > 0)
-    .map((m) => m.count)
-    .reduce((a, b) => a + b, 0);
+  const { messages, loading } = useMessages(query);
+  if ((loading && !messages.length) || !subscriptions) return <Skeleton width={204} height={52} />;
+  let allMessagesCount = 0;
+  let subscribedCount = 0;
+  for (const message of messages) {
+    allMessagesCount += message.count;
+    if (getSubscriptionLevel(message.channel) > 0) subscribedCount += message.count;
+  }
   const rate = allMessagesCount === 0 ? 0 : (subscribedCount / allMessagesCount) * 100;
   const rateLabel = `${rate.toFixed(1)}%`;
 
   return (
-    <Group gap="xs" wrap="nowrap">
+    <Group gap="xs" wrap="nowrap" w={204}>
       <RingProgress size={52} thickness={5} sections={[{ value: rate, color: 'blue' }]} />
       <div>
         <Text size="xs" c="dimmed">

@@ -31,7 +31,7 @@ import type { FC, ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import LogoImage from '@/assets/logo.svg';
 import { UserAvatar } from '@/components/UserAvatar';
-import { useAuth } from '@/hooks/useAuth';
+import { useMeData } from '@/hooks/useServerData';
 
 const navItems = [
   { to: '/', label: 'ダッシュボード', icon: IconHome },
@@ -52,7 +52,7 @@ type Props = {
 export const AppLayout: FC<Props> = ({ children }) => {
   const [opened, { toggle, close }] = useDisclosure();
   const location = useLocation();
-  const { me } = useAuth();
+  const { data: me } = useMeData();
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('light');
   const isDark = computedColorScheme === 'dark';
@@ -60,7 +60,7 @@ export const AppLayout: FC<Props> = ({ children }) => {
   const nav = (
     <Stack h="100%" gap="md">
       <Group px="md" h={60} justify="center" mt={16}>
-        <img src={LogoImage} alt="traQing" width={112} />
+        <img src={LogoImage} alt="traQing" width={112} height={45} />
       </Group>
       <ScrollArea flex={1} px="xs">
         <Stack gap={4}>
@@ -126,7 +126,7 @@ export const AppLayout: FC<Props> = ({ children }) => {
             </Group>
           </UnstyledButton>
         ) : (
-          <UnstyledButton className="traqing-sidebar-button" component="div" mx="md" px="sm" py="xs">
+          <UnstyledButton className="traqing-sidebar-button" component="div" mx="md" mih={64} px="sm" py="xs">
             <Group gap="sm" wrap="nowrap">
               <Skeleton circle h={32} w={32} />
               <Box miw={0} flex={1}>

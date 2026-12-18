@@ -8,7 +8,7 @@ type ContainerProps = {
 export const Container: FC<ContainerProps> = ({ children }) => {
   return (
     <Box>
-      <Stack gap="lg" w="100%">
+      <Stack gap="lg" w="100%" className="ranking-stack">
         {children}
       </Stack>
     </Box>

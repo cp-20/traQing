@@ -3,33 +3,21 @@ import type { FC } from 'react';
 import { useOutletContext } from 'react-router';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
-import { UserActionHours } from '@/components/hours/UserActionHours';
+import { UserActionHours, UserActionTimeline } from '@/components/DeferredChart';
 import { TopReactedMessages } from '@/components/messages/TopReactedMessages';
 import { MessagesChannelRanking, StampsChannelRanking } from '@/components/rankings/ChannelRanking';
 import { StampRanking } from '@/components/rankings/StampRanking';
-import {
-  UserGaveStampStat,
-  UserGroupStat,
-  UserMessageCountStat,
-  UserReceivedStampStat,
-  UserSubscriptionStat,
-  UserTagStat,
-} from '@/components/stats/UserStats';
-import { UserActionTimeline } from '@/components/timelines/UserActionTimeline';
+import { UserStats } from '@/components/stats/UserStats';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
 import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
-import { useUsers } from '@/hooks/useUsers';
 import type { UserContext } from '@/pages/users/UserGuard';
 
 export const UserDetailPage: FC = () => {
-  const { userId } = useOutletContext() as UserContext;
+  const { user } = useOutletContext<UserContext>();
+  const userId = user.id;
   const stampPicker = useStampPicker();
   const range = useDateRangePicker('last-30-days');
-  const { getUserFromId } = useUsers();
-  const user = getUserFromId(userId);
-
-  if (user === undefined) return null;
 
   return (
     <Container>
@@ -42,17 +30,12 @@ export const UserDetailPage: FC = () => {
           <div className="text-gray-500">@{user.name}</div>
         </div>
       </ContainerTitle>
-      <div className="grid grid-cols-2 sm:gap-8 gap-4 max-lg:grid-cols-1">
-        <div className="flex flex-col sm:gap-8 gap-4 @container">
+      <div className="grid grid-cols-2 sm:gap-8 gap-4 max-lg:grid-cols-1 max-lg:ranking-stack">
+        <div className="ranking-stack flex flex-col sm:gap-8 gap-4 @container">
           <div className="grid grid-cols-3 gap-4 auto-rows-min max-xs:grid-cols-1">
-            <UserMessageCountStat userId={userId} />
-            <UserGaveStampStat userId={userId} />
-            <UserReceivedStampStat userId={userId} />
-            <UserGroupStat userId={userId} />
-            <UserTagStat userId={userId} />
-            <UserSubscriptionStat userId={userId} />
+            <UserStats userId={userId} />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:gap-8 @lg:grid-cols-2 sm:@lg:gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:gap-8 @lg:grid-cols-2 @max-lg:ranking-stack sm:@lg:gap-4">
             <Card>
               <Group justify="space-between" mb="sm">
                 <Title order={2} size="h5">
@@ -87,11 +70,11 @@ export const UserDetailPage: FC = () => {
             </Group>
             <div className="space-y-2">
               <StampPicker reducer={stampPicker} />
-              <TopReactedMessages range={range.value} stampId={stampPicker.stampId} receivedUserId={userId} />
+              <TopReactedMessages defer range={range.value} stampId={stampPicker.stampId} receivedUserId={userId} />
             </div>
           </Card>
         </div>
-        <div className="flex flex-col sm:gap-8 gap-4">
+        <div className="ranking-stack flex flex-col sm:gap-8 gap-4">
           <Card>
             <Group justify="space-between" mb="md">
               <Title order={2} size="h5">

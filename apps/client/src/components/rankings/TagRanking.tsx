@@ -35,7 +35,7 @@ type TagRankingProps = {
   limit?: number;
 };
 export const TagRanking: FC<TagRankingProps> = ({ limit }) => {
-  const { data } = useTagRanking('tag');
+  const { data, isLoading } = useTagRanking('tag');
   const ranking = data?.slice(0, limit).map((t) => ({ tag: t.group, count: t.count }));
-  return <RankingView loading={false} data={ranking ?? []} limit={limit ?? 10} />;
+  return <RankingView loading={isLoading} data={ranking ?? []} limit={limit ?? 10} />;
 };

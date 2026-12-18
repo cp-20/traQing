@@ -4,7 +4,6 @@ import { RouteAuthGuard } from '@/components/RouteAuthGuard';
 import { AppRouter } from '@/pages/router';
 
 import '@mantine/core/styles.css';
-import '@mantine/dates/styles.css';
 
 const theme = createTheme({
   defaultRadius: 'sm',

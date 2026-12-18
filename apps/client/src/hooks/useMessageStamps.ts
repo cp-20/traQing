@@ -1,15 +1,11 @@
 import { useCallback } from 'react';
 import { useMessageStampsData } from '@/hooks/useServerData';
+import { indexByIdAndName } from '@/utils/indexByIdAndName';
 
 export const useMessageStamps = () => {
   const { data: stamps } = useMessageStampsData();
-
-  const getStampId = useCallback(
-    (name: string): string | undefined => stamps?.find((s) => s.name === name)?.id,
-    [stamps],
-  );
-
-  const getStamp = useCallback((id: string) => stamps?.find((s) => s.id === id), [stamps]);
-
+  const index = stamps && indexByIdAndName(stamps);
+  const getStampId = useCallback((name: string) => index?.byName.get(name)?.id, [index]);
+  const getStamp = useCallback((id: string) => index?.byId.get(id), [index]);
   return { stamps, getStampId, getStamp };
 };

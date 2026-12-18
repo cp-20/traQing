@@ -1,13 +1,15 @@
-import { ActionIcon, Button, CopyButton, Group, Select, Tooltip } from '@mantine/core';
+import { ActionIcon, Button, CopyButton, Group, Select, Skeleton, Tooltip } from '@mantine/core';
 import { IconCheck, IconChevronLeft, IconChevronRight, IconCopy } from '@tabler/icons-react';
 import type { MessagesQuery, StampsQuery } from '@traq-ing/database';
-import { type FC, useEffect, useMemo, useRef, useState } from 'react';
+import { type FC, useEffect, useMemo, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
+import useSWR from 'swr';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
 import { EffectIcon } from '@/components/icons/EffectIcon';
 import { dateRangeToQuery, useDateRangePicker } from '@/composables/useDateRangePicker';
 import { fetchMessages, normalizeMessagesQuery } from '@/hooks/useMessages';
+import { useChannelsData, useUsersData } from '@/hooks/useServerData';
 import { fetchStamps, normalizeStampsQuery } from '@/hooks/useStamps';
 import { type APIKind, APIKindOptions, type LimitKind, limitKindOptions } from '@/pages/playground/model';
 import { PlaygroundResult } from '@/pages/playground/PlaygroundResult';
@@ -19,21 +21,20 @@ import {
 } from '@/pages/playground/usePlaygroundFilters';
 
 export const PlaygroundPage: FC = () => {
-  const [apiKind, setApiKind] = useState<APIKind>('messages');
+  const [initial] = useState(loadFromQuery);
+  const [apiKind, setApiKind] = useState<APIKind>(initial.apiKind ?? 'messages');
   const [limit, setLimit] = useState<LimitKind>('100');
   const [page, setPage] = useState(0);
   const filter = usePlaygroundFilters(apiKind);
   const datePicker = useDateRangePicker('last-30-days');
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<Record<string, unknown>[]>([]);
-  const [error, setError] = useState(false);
-  const initialized = useRef(false);
-
-  const hasPrev = page > 0;
-  const hasNext = result.length > Number.parseInt(limit, 10);
+  const [initialized, setInitialized] = useState(initial.apiKind === null);
+  // 集計結果に名前が必要な場合だけ、集計と並行して取得する。
+  const { groupByKind } = filter.state;
+  useUsersData(groupByKind === 'user' || groupByKind === 'messageUser' || groupByKind === 'message');
+  useChannelsData(groupByKind === 'channel' || groupByKind === 'message');
 
   useEffect(() => {
-    if (initialized.current) {
+    if (initialized) {
       saveToQuery(apiKind, {
         ...filter.state,
         limit,
@@ -44,18 +45,9 @@ export const PlaygroundPage: FC = () => {
       return;
     }
 
-    const { apiKind: newAPIKind, state } = loadFromQuery();
-    if (newAPIKind === null) {
-      initialized.current = true;
-      return;
-    }
-    if (apiKind !== newAPIKind) {
-      setApiKind(newAPIKind);
-      return;
-    }
+    const { state } = initial;
 
-    if (state.dateRangeType) datePicker.actions.setType(state.dateRangeType);
-    if (state.dateRangeType === 'custom' && state.dateRange) datePicker.actions.setValue(state.dateRange);
+    if (state.dateRangeType) datePicker.actions.setRange(state.dateRangeType, state.dateRange ?? undefined);
     if (state.limit) setLimit(state.limit);
     if (state.page) setPage(state.page);
 
@@ -81,8 +73,19 @@ export const PlaygroundPage: FC = () => {
       if (orderByKind) actions.setOrderByKind(orderByKind);
       if (orderKind) actions.setOrderKind(orderKind);
     }
-    initialized.current = true;
-  }, [apiKind, filter.state, limit, page, datePicker.value, datePicker.type, datePicker.actions, filter.actions]);
+    setInitialized(true);
+  }, [
+    initial,
+    initialized,
+    apiKind,
+    filter.state,
+    limit,
+    page,
+    datePicker.value,
+    datePicker.type,
+    datePicker.actions,
+    filter.actions,
+  ]);
 
   const query = useMemo(() => {
     return {
@@ -93,38 +96,18 @@ export const PlaygroundPage: FC = () => {
     };
   }, [filter.value, limit, page, datePicker.value]);
 
-  useEffect(() => {
-    const request = async () => {
-      if (apiKind === 'messages') {
-        setLoading(true);
-        try {
-          const data = await fetchMessages(query as MessagesQuery);
-          setResult(data);
-          setError(false);
-        } catch (err) {
-          console.error(err);
-          setError(true);
-        } finally {
-          setLoading(false);
-        }
-      }
-
-      if (apiKind === 'stamps') {
-        setLoading(true);
-        try {
-          const data = await fetchStamps(query as StampsQuery);
-          setResult(data);
-          setError(false);
-        } catch (err) {
-          console.error(err);
-          setError(true);
-        } finally {
-          setLoading(false);
-        }
-      }
-    };
-    request();
-  }, [apiKind, query]);
+  const {
+    data: result,
+    isLoading,
+    error,
+  } = useSWR(
+    initialized ? ['playground', apiKind, query] : null,
+    () => (apiKind === 'messages' ? fetchMessages(query as MessagesQuery) : fetchStamps(query as StampsQuery)),
+    { keepPreviousData: true, revalidateOnFocus: false, shouldRetryOnError: false },
+  );
+  const loading = !initialized || isLoading;
+  const hasPrev = page > 0;
+  const hasNext = result && result.length > Number.parseInt(limit, 10);
 
   const normalizedQuery = useMemo(() => {
     if (apiKind === 'messages') return normalizeMessagesQuery(query as MessagesQuery);
@@ -183,6 +166,15 @@ console.log(result);`;
           </div>
           {error ? (
             <div className="text-red-500">エラーが発生しました</div>
+          ) : !result && !query.groupBy ? (
+            <Skeleton h={84} aria-label="実行結果を読み込んでいます" />
+          ) : !result ? (
+            <div role="status" className="space-y-2">
+              <span className="sr-only">実行結果を読み込んでいます</span>
+              {Array.from({ length: Math.min(Number(limit), 12) + 1 }, (_, i) => (
+                <Skeleton key={i} height={33} />
+              ))}
+            </div>
           ) : (
             <ErrorBoundary fallback={<div className="text-red-500">エラーが発生しました</div>}>
               <PlaygroundResult result={result.slice(0, Number.parseInt(limit, 10))} />

@@ -1,90 +1,129 @@
-import { type FC, type KeyboardEvent, useRef, useState } from 'react';
+import { type FC, type KeyboardEvent, memo, useCallback, useMemo, useState } from 'react';
 import { Card } from '@/components/Card';
 import { type Activity, formatCount } from './activity';
 
+type Day = Activity['days'][number];
 const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+const label = ({ label, weekday, count }: Day) => `${label} (${weekdays[weekday]}) ${formatCount(count)}件`;
+
+const move = (event: KeyboardEvent, index: number) => {
+  const offsets = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
+  const offset = offsets[event.key as keyof typeof offsets];
+  if (!offset) return;
+  event.preventDefault();
+  event.currentTarget
+    .closest('.recap-calendar')
+    ?.querySelector<HTMLButtonElement>(`[data-day="${index + offset}"]`)
+    ?.focus();
+};
+
+type MonthProps = {
+  days: Day[];
+  active?: Day;
+  selected?: Day;
+  tabStop?: Day;
+  onSelect: (index: number) => void;
+  onHover: (index: number) => void;
+};
+
+// 日付をなぞったとき、表示が変わる月だけ更新する。
+const Month = memo(({ days, active, selected, tabStop, onSelect, onHover }: MonthProps) => (
+  <>
+    <span className="recap-month" style={{ gridColumn: `${days[0].week + 1} / span 3` }}>
+      {days[0].month + 1}月
+    </span>
+    {days.map((day) => (
+      <button
+        type="button"
+        key={day.index}
+        className="recap-cell"
+        style={{ gridColumn: day.week + 1, gridRow: day.weekday + 2 }}
+        data-day={day.index}
+        data-level={day.level}
+        data-active={active === day}
+        aria-label={label(day)}
+        aria-pressed={selected === day}
+        tabIndex={tabStop === day ? 0 : -1}
+        onKeyDown={(event) => move(event, day.index)}
+        onClick={() => onSelect(day.index)}
+        onMouseEnter={() => onHover(day.index)}
+        onFocus={() => onSelect(day.index)}
+      />
+    ))}
+  </>
+));
 
 export const PostCalendar: FC<{ activity: Activity }> = ({ activity }) => {
   const { days, activeDays, longestStreak, peak } = activity;
-  const grid = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState(peak);
-  const [hovered, setHovered] = useState<number | null>(null);
-  const active = days[hovered ?? selected];
-
-  const move = (event: KeyboardEvent, index: number) => {
-    const offsets = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
-    const offset = offsets[event.key as keyof typeof offsets];
-    if (!offset) return;
-    event.preventDefault();
-    grid.current?.querySelector<HTMLButtonElement>(`[data-day="${index + offset}"]`)?.focus();
-  };
-  const label = ({ label, weekday, count }: Activity['days'][number]) =>
-    `${label} (${weekdays[weekday]}) ${formatCount(count)}件`;
+  const [selectedIndex, setSelected] = useState<number>();
+  const [hoveredIndex, setHovered] = useState<number>();
+  const selected = selectedIndex === undefined ? undefined : days[selectedIndex];
+  const active = hoveredIndex === undefined ? selected : days[hoveredIndex];
+  const tabStop = selected ?? days[0];
+  const select = useCallback((index: number) => {
+    setHovered(undefined);
+    setSelected(index);
+  }, []);
+  const halves = useMemo(() => {
+    const months = Array.from({ length: 12 }, () => [] as Day[]);
+    for (const day of days) months[day.month].push(day);
+    return [months.slice(0, 6), months.slice(6)];
+  }, [days]);
 
   return (
-    <Card>
-      <div className="recap-heading">
+    <Card className="recap-calendar-card">
+      <div className="recap-calendar-summary">
         <h2>投稿カレンダー</h2>
-        <div className="flex flex-wrap gap-x-4 text-sm">
-          <span className="flex gap-1">
-            投稿日数<strong>{activeDays}日</strong>
+        <dl>
+          <div>
+            <dt>投稿日数</dt>
+            <dd>{activeDays}日</dd>
+          </div>
+          <div>
+            <dt>最長連続</dt>
+            <dd>{longestStreak}日</dd>
+          </div>
+        </dl>
+      </div>
+      <div className="min-w-0">
+        {/* セルの隙間では直前の日を保ち、カレンダー全体を離れたときだけ選択日に戻す。 */}
+        <fieldset className="recap-calendar" aria-label="日別の投稿数" onMouseLeave={() => setHovered(undefined)}>
+          {halves.map((months, i) => {
+            const last = months[5];
+            return (
+              <div
+                className="recap-half"
+                key={i}
+                style={{ gridTemplateColumns: `repeat(${last[last.length - 1].week + 1}, minmax(0, 1fr))` }}
+              >
+                {months.map((month) => (
+                  <Month
+                    key={month[0].month}
+                    days={month}
+                    active={active?.month === month[0].month ? active : undefined}
+                    selected={selected?.month === month[0].month ? selected : undefined}
+                    tabStop={tabStop.month === month[0].month ? tabStop : undefined}
+                    onSelect={select}
+                    onHover={setHovered}
+                  />
+                ))}
+              </div>
+            );
+          })}
+        </fieldset>
+        <div className="recap-calendar-footer">
+          <span className="tabular-nums">
+            <strong className="recap-accent">{label(active ?? days[peak])}</strong>
+            {(!active || active.count === days[peak].count) && <span className="recap-muted ml-2">最多</span>}
           </span>
-          <span className="flex gap-1">
-            最長連続<strong>{longestStreak}日</strong>
+          <span className="recap-muted flex items-center gap-1 text-xs" aria-hidden>
+            少ない
+            {[0, 1, 2, 3, 4].map((level) => (
+              <span key={level} className="recap-cell size-2.5" data-level={level} />
+            ))}
+            多い
           </span>
         </div>
-      </div>
-      <div ref={grid} className="recap-calendar">
-        {[days.filter((d) => d.month < 6), days.filter((d) => d.month >= 6)].map((half, i) => (
-          <div
-            className="recap-half"
-            key={i}
-            style={{ gridTemplateColumns: `repeat(${half[half.length - 1].week + 1}, minmax(0, 1fr))` }}
-          >
-            {half
-              .filter((d) => d.day === 1)
-              .map((d) => (
-                <span key={d.month} className="recap-month" style={{ gridColumn: `${d.week + 1} / span 3` }}>
-                  {d.month + 1}月
-                </span>
-              ))}
-            {half.map((d) => (
-              <button
-                type="button"
-                key={d.index}
-                className="recap-cell"
-                style={{ gridColumn: d.week + 1, gridRow: d.weekday + 2 }}
-                data-day={d.index}
-                data-level={Math.ceil(Math.sqrt(d.count / days[peak].count) * 4)}
-                data-active={active.index === d.index}
-                aria-label={label(d)}
-                aria-pressed={selected === d.index}
-                tabIndex={selected === d.index ? 0 : -1}
-                onKeyDown={(event) => move(event, d.index)}
-                onClick={() => setSelected(d.index)}
-                onMouseEnter={() => setHovered(d.index)}
-                onMouseLeave={() => setHovered(null)}
-                onFocus={() => {
-                  setHovered(null);
-                  setSelected(d.index);
-                }}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div className="flex items-center justify-between gap-2 flex-wrap mt-3 text-sm">
-        <span className="tabular-nums">
-          <strong className="recap-accent">{label(active)}</strong>
-          {active.count === days[peak].count && <span className="recap-muted ml-2">最多</span>}
-        </span>
-        <span className="recap-muted flex items-center gap-1 text-xs" aria-hidden>
-          少ない
-          {[0, 1, 2, 3, 4].map((level) => (
-            <span key={level} className="recap-cell size-3" data-level={level} />
-          ))}
-          多い
-        </span>
       </div>
     </Card>
   );

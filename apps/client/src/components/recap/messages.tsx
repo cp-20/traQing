@@ -1,6 +1,6 @@
 import { Button, Select, Skeleton } from '@mantine/core';
-import { useIntersection } from '@mantine/hooks';
-import { type FC, useEffect, useMemo, useState } from 'react';
+import { type FC, useMemo, useState } from 'react';
+import { MessageProvider } from '@/components/messages/MessageProvider';
 import { TraqMessage } from '@/components/messages/TraqMessage';
 import { StampImage } from '@/components/StampImage';
 import { useMessageStamps } from '@/hooks/useMessageStamps';
@@ -34,27 +34,14 @@ const Posts: FC<{ items: Recap['highlights']; stampId: string }> = ({ items, sta
   );
 };
 
-export const HighlightedMessages: FC<CommonRecapComponentProps & { data: Recap }> = ({ userId, year, data }) => {
+export default function HighlightedMessages({ userId, year, data }: CommonRecapComponentProps & { data: Recap }) {
   const { getStamp, stamps } = useMessageStamps();
   const [stampId, setStampId] = useState('');
-  const { ref, entry } = useIntersection({ rootMargin: '400px' });
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (entry?.isIntersecting) setVisible(true);
-  }, [entry?.isIntersecting]);
-
-  const choices = useMemo(
-    () => (visible && stamps ? stamps.map((s) => ({ value: s.id, label: s.name })) : []),
-    [visible, stamps],
-  );
+  const choices = useMemo(() => stamps?.map((s) => ({ value: s.id, label: s.name })) ?? [], [stamps]);
   const filtered = useRecapHighlights({ userId, year }, stampId);
   const items = stampId ? filtered.data : data.highlights;
   return (
-    <section ref={ref} className="recap-highlights">
-      <div className="recap-heading">
-        <h2>注目の投稿</h2>
-        <span className="recap-muted text-sm">{year}年にもらったリアクション順</span>
-      </div>
+    <>
       <fieldset className="recap-filters" aria-label="スタンプで投稿を絞り込む">
         <Button
           size="sm"
@@ -102,11 +89,13 @@ export const HighlightedMessages: FC<CommonRecapComponentProps & { data: Recap }
       {stampId && <p className="recap-muted text-sm mb-3 break-all">:{getStamp(stampId)?.name}: がついた投稿</p>}
       {filtered.error ? (
         <Retry onRetry={() => filtered.mutate()} />
-      ) : visible && items ? (
-        <Posts key={stampId} items={items} stampId={stampId} />
+      ) : items ? (
+        <MessageProvider>
+          <Posts key={stampId} items={items} stampId={stampId} />
+        </MessageProvider>
       ) : (
-        <Skeleton height={132} />
+        <Skeleton height={3 * 172} />
       )}
-    </section>
+    </>
   );
-};
+}

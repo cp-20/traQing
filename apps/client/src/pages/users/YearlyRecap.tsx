@@ -1,31 +1,41 @@
 import { Button, Skeleton } from '@mantine/core';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import { type FC, useMemo } from 'react';
+import { type FC, lazy, useMemo } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
+import { NearViewport } from '@/components/NearViewport';
 import { getActivity, parseYear, yearInJapan } from '@/components/recap/activity';
 import { ActivityCharts } from '@/components/recap/charts';
 import { type CommonRecapComponentProps, Retry } from '@/components/recap/common';
-import { HighlightedMessages } from '@/components/recap/messages';
 import { PostCalendar } from '@/components/recap/post-calendar';
 import { RecapChannels, RecapStamps } from '@/components/recap/stamps';
 import { RecapStats } from '@/components/recap/stats';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useRecap } from '@/hooks/useRecap';
-import { useUsers } from '@/hooks/useUsers';
+import { useChannelsData, useMessageStampsData } from '@/hooks/useServerData';
 import type { UserContext } from '@/pages/users/UserGuard';
 import '@/components/recap/recap.css';
 
+const HighlightedMessages = lazy(() => import('@/components/recap/messages'));
+
 const RecapContent: FC<CommonRecapComponentProps & { profile: string }> = ({ userId, year, profile }) => {
   const { data, error, mutate } = useRecap({ userId, year });
+  // ランキングの名前解決を個人集計と並行して開始する。各リストと同じSWRキーを使う。
+  useChannelsData();
+  useMessageStampsData();
   const activity = useMemo(() => data && getActivity(year, data.days), [year, data]);
   if (error && !data) return <Retry onRetry={() => mutate()} />;
+  const stats = <RecapStats data={data} userId={userId} year={year} />;
   if (!data || !activity) {
     return (
-      <div role="status" className="space-y-4">
-        <span className="sr-only">振り返りを読み込んでいます</span>
-        <Skeleton height={152} />
-        <Skeleton height={290} />
-      </div>
+      <>
+        {stats}
+        <div role="status" className="recap-charts">
+          <span className="sr-only">振り返りを読み込んでいます</span>
+          <Skeleton className="recap-chart-skeleton" />
+          <Skeleton className="recap-chart-skeleton" />
+        </div>
+        <Skeleton className="recap-calendar-skeleton" />
+      </>
     );
   }
   const { messages, given, received } = data.current;
@@ -41,22 +51,29 @@ const RecapContent: FC<CommonRecapComponentProps & { profile: string }> = ({ use
   }
   return (
     <>
-      <RecapStats data={data} userId={userId} year={year} />
+      {stats}
       <ActivityCharts data={data} months={activity.months} />
       {messages > 0 && <PostCalendar activity={activity} />}
       {(messages > 0 || given > 0) && <RecapChannels data={data} />}
       {(given > 0 || received > 0) && <RecapStamps userId={userId} year={year} data={data} />}
-      {received > 0 && <HighlightedMessages userId={userId} year={year} data={data} />}
+      {received > 0 && (
+        <section className="recap-highlights">
+          <div className="recap-heading">
+            <h2>注目の投稿</h2>
+            <span className="recap-muted text-sm">{year}年にもらったリアクション順</span>
+          </div>
+          <NearViewport fallback={<Skeleton height={60 + Math.min(data.highlights.length, 3) * 172} />}>
+            <HighlightedMessages userId={userId} year={year} data={data} />
+          </NearViewport>
+        </section>
+      )}
     </>
   );
 };
 
 export const YearlyRecapPage: FC = () => {
   const year = parseYear(useParams().year);
-  const { userId } = useOutletContext<UserContext>();
-  const { getUserFromId } = useUsers();
-  const user = getUserFromId(userId);
-  if (!user) return null;
+  const { user } = useOutletContext<UserContext>();
 
   const profile = `/users/${encodeURIComponent(user.name)}`;
   const current = yearInJapan();
@@ -71,10 +88,10 @@ export const YearlyRecapPage: FC = () => {
     );
   }
   return (
-    <div className="recap max-w-7xl mx-auto flex flex-col gap-5 pb-12">
+    <div className="recap max-w-6xl mx-auto flex flex-col gap-4 pb-12">
       <header className="flex items-center gap-2 sm:gap-3 justify-between">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <UserAvatar user={user} size={56} loading="eager" className="shrink-0" />
+          <UserAvatar user={user} size={48} loading="eager" className="shrink-0" />
           <div className="min-w-0">
             <Link className="recap-muted block truncate text-sm hover:underline" to={profile}>
               @{user.name}
@@ -107,7 +124,7 @@ export const YearlyRecapPage: FC = () => {
           )}
         </nav>
       </header>
-      <RecapContent key={`${userId}-${year}`} profile={profile} userId={userId} year={year} />
+      <RecapContent key={`${user.id}-${year}`} profile={profile} userId={user.id} year={year} />
     </div>
   );
 };

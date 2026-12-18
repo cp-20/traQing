@@ -143,7 +143,7 @@ export const getRecap = async (query: RecapQuery) => {
   };
 };
 
-// 全体との比較を開いたときだけ実行する。年単位で共有できるよう、ユーザーIDや投稿本文を保持しない。
+// 全体順位と平均比の集計を年単位で共有できるよう、ユーザーIDや投稿本文を保持しない。
 export const getRecapYearStats = async (year: number) => {
   const { stampId, userId, messageUserId, createdAt } = messageStamps;
   const [posts, reactions, stamps] = await Promise.all([

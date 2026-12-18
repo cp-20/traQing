@@ -3,13 +3,13 @@ import { type FC, useState } from 'react';
 import { Link } from 'react-router';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
+import { TopUserMessagesTimeline } from '@/components/DeferredChart';
 import { UserIcon } from '@/components/icons/UserIcon';
 import {
   MessagesUserRanking,
   StampsGaveUserRanking,
   StampsReceivedUserRanking,
 } from '@/components/rankings/UserRanking';
-import { TopUserMessagesTimeline } from '@/components/timelines/TopMessagesTimeline';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
 import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
@@ -70,7 +70,7 @@ export const UserOverviewPage: FC = () => {
             選択期間
           </Badge>
         </Group>
-        <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">
+        <div className="grid grid-cols-2 max-lg:grid-cols-1 max-lg:ranking-stack gap-4">
           <div>
             <MessagesUserRanking limit={20} range={range.value} />
           </div>
@@ -95,7 +95,7 @@ export const UserOverviewPage: FC = () => {
         <div className="mb-4">
           <StampPicker reducer={picker} />
         </div>
-        <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">
+        <div className="grid grid-cols-2 max-lg:grid-cols-1 max-lg:ranking-stack gap-4">
           <div>
             <h3 className="font-semibold mb-2">つけたスタンプ</h3>
             <StampsGaveUserRanking limit={20} range={range.value} stampId={picker.stampId ?? undefined} />

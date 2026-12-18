@@ -1,6 +1,7 @@
-import { Button, type ButtonProps, Group, Popover, Radio, Stack } from '@mantine/core';
-import { DatePicker } from '@mantine/dates';
-import { useEffect, useId, useState } from 'react';
+import { Button, type ButtonProps, Group, Popover, Radio, Skeleton, Stack } from '@mantine/core';
+import { lazy, Suspense, useId, useState } from 'react';
+
+const DatePicker = lazy(() => import('./RangeCalendar'));
 
 export type DateRange = [Date, Date];
 
@@ -82,25 +83,21 @@ export const useDateRangePicker = (defaultType: DateRangeType, defaultRange?: Da
   const [type, setType] = useState<DateRangeType>(defaultType);
   const [settingType, setSettingType] = useState<DateRangeType>(defaultType);
   const label = dateRangeKinds[type].label;
-  const [value, setValue] = useState<DateRange | undefined>(
-    defaultRange ?? dateRangeKinds[type].getRange() ?? getFallbackRange(),
-  );
-  const [settingValue, setSettingValue] = useState<[Date | null, Date | null]>(
-    defaultRange ?? dateRangeKinds[settingType].getRange() ?? [null, null],
-  );
+  const [value, setValue] = useState<DateRange | undefined>(() => {
+    const initial = dateRangeKinds[defaultType].getRange();
+    return defaultRange ?? (initial === null ? getFallbackRange() : initial);
+  });
+  const [settingValue, setSettingValue] = useState<[Date | null, Date | null]>(value ?? [null, null]);
 
   const actions = {
-    setType,
-    setValue,
-  };
-
-  useEffect(() => {
-    const range = dateRangeKinds[type].getRange();
-    if (range !== null) {
+    setRange: (kind: DateRangeType, custom?: DateRange) => {
+      const range = kind === 'custom' ? custom : dateRangeKinds[kind].getRange();
+      setType(kind);
+      setSettingType(kind);
       setValue(range);
       setSettingValue(range ?? [null, null]);
-    }
-  }, [type]);
+    },
+  };
 
   const render = (props?: { buttonProps: ButtonProps }) => (
     <Popover
@@ -142,20 +139,22 @@ export const useDateRangePicker = (defaultType: DateRangeType, defaultRange?: Da
                 ))}
               </Stack>
             </Radio.Group>
-            <DatePicker
-              value={settingValue}
-              onChange={(v) => {
-                setSettingType('custom');
-                setSettingValue([
-                  v[0] ? new Date(`${v[0]} 00:00:00`) : null,
-                  v[1] ? new Date(`${v[1]} 00:00:00`) : null,
-                ] as DateRange);
-              }}
-              type="range"
-              allowSingleDateInRange
-              firstDayOfWeek={0}
-              maxDate={new Date()}
-            />
+            <Suspense fallback={<Skeleton width={252} height={280} />}>
+              <DatePicker
+                value={settingValue}
+                onChange={(v) => {
+                  setSettingType('custom');
+                  setSettingValue([
+                    v[0] ? new Date(`${v[0]} 00:00:00`) : null,
+                    v[1] ? new Date(`${v[1]} 00:00:00`) : null,
+                  ] as DateRange);
+                }}
+                type="range"
+                allowSingleDateInRange
+                firstDayOfWeek={0}
+                maxDate={new Date()}
+              />
+            </Suspense>
           </Group>
           <div className="flex justify-end">
             <Button
@@ -172,25 +171,14 @@ export const useDateRangePicker = (defaultType: DateRangeType, defaultRange?: Da
               variant="subtle"
               disabled={settingType !== 'all' && !settingValue[0]}
               onClick={() => {
-                if (settingType === 'all') {
+                if (settingType !== 'custom') {
                   setOpened(false);
-                  setType(settingType);
-                  setValue(undefined);
-                  setSettingValue([null, null]);
+                  actions.setRange(settingType);
                   return;
                 }
                 if (!settingValue[0]) return;
                 setOpened(false);
-                setType(settingType);
-                if (settingValue[1] === null) {
-                  setValue(adjustDate([settingValue[0], settingValue[0]]));
-                  return;
-                }
-                if (settingType === 'custom') {
-                  setValue(adjustDate(settingValue as DateRange));
-                  return;
-                }
-                setValue(settingValue as DateRange);
+                actions.setRange('custom', adjustDate([settingValue[0], settingValue[1] ?? settingValue[0]]));
               }}
             >
               変更

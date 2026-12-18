@@ -1,29 +1,13 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 import { useUsersData } from '@/hooks/useServerData';
+import { indexByIdAndName } from '@/utils/indexByIdAndName';
 
-export const useUsers = () => {
-  const { data: users } = useUsersData();
-
-  const usersMapById = useMemo(() => new Map(users?.map((u) => [u.id, u])), [users]);
-  const usersMapByName = useMemo(() => new Map(users?.map((u) => [u.name, u])), [users]);
-
-  const getUserFromId = useCallback((id: string) => usersMapById.get(id), [usersMapById]);
-
-  const getUserFromName = useCallback((name: string) => usersMapByName.get(name), [usersMapByName]);
-
-  const getUsername = useCallback(
-    (id: string): string => {
-      const user = getUserFromId(id);
-      if (!user) return '';
-      return user.name;
-    },
-    [getUserFromId],
-  );
-
-  const getUserId = useCallback(
-    (username: string): string | undefined => getUserFromName(username)?.id,
-    [getUserFromName],
-  );
-
+export const useUsers = (enabled = true) => {
+  const { data: users } = useUsersData(enabled);
+  const index = users && indexByIdAndName(users);
+  const getUserFromId = useCallback((id: string) => index?.byId.get(id), [index]);
+  const getUserFromName = useCallback((name: string) => index?.byName.get(name), [index]);
+  const getUsername = useCallback((id: string) => index?.byId.get(id)?.name ?? '', [index]);
+  const getUserId = useCallback((name: string) => index?.byName.get(name)?.id, [index]);
   return { users, getUsername, getUserId, getUserFromId, getUserFromName };
 };

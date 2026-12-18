@@ -3,23 +3,22 @@
     var(--mantine-color-gray-7),
     var(--mantine-color-dark-1)
   );
-  --recap-accent: light-dark(
-    var(--mantine-color-blue-8),
-    var(--mantine-color-blue-3)
-  );
+  --recap-accent: light-dark(#456a89, #a4bfd7);
   --recap-line: light-dark(
     var(--mantine-color-gray-2),
     var(--mantine-color-dark-5)
   );
-  --recap-bar: light-dark(
-    var(--mantine-color-blue-3),
-    var(--mantine-color-blue-8)
-  );
-  --recap-peak: light-dark(
-    var(--mantine-color-blue-7),
-    var(--mantine-color-blue-4)
-  );
+  --recap-empty: light-dark(#edf0f3, #303337);
+  --recap-low: light-dark(#dce9f3, #344455);
+  --recap-bar: light-dark(#bdd3e5, #3e5368);
+  --recap-high: light-dark(#9fbbd3, #4c6680);
+  --recap-peak: light-dark(#769ab9, #6285a6);
+  --recap-tint: light-dark(#edf4f9, #303f4d);
   container-type: inline-size;
+}
+
+.recap .traqing-ranking-meter-fill {
+  background: var(--recap-peak);
 }
 
 .recap-muted {
@@ -36,12 +35,13 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 16px;
-  min-height: 32px;
+  margin-bottom: 10px;
+  min-height: 28px;
 }
 
-.recap-heading h2 {
-  font-size: var(--mantine-font-size-lg);
+.recap-heading h2,
+.recap-calendar-summary h2 {
+  font-size: var(--mantine-font-size-md);
   font-weight: 700;
 }
 
@@ -52,7 +52,7 @@
 .recap-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px 0;
+  gap: 14px 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -62,16 +62,40 @@
 }
 
 .recap-total {
-  margin: 4px 0;
+  margin: 2px 0;
+  font-size: clamp(1.5rem, 2.7cqi, 1.875rem);
+  min-height: 1.3em;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0 4px;
 }
 
+.recap-total > .mantine-Skeleton-root {
+  align-self: center;
+}
+
+.recap-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 1.5em;
+  line-height: 1.5;
+}
+
+.recap-comparison > span {
+  min-height: 1.5em;
+  display: inline-flex;
+  align-items: center;
+}
+
+.recap-comparison > :first-child {
+  min-width: 6.75em;
+}
+
 .recap-total strong {
   color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-0));
-  font-size: clamp(1.5rem, 3cqi, 2.125rem);
   line-height: 1.3;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -85,7 +109,7 @@
 .recap-charts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 16px;
 }
 
 .recap-lists > :only-child {
@@ -100,11 +124,19 @@
   container-type: inline-size;
   display: flex;
   gap: 8px;
-  height: 136px;
-  margin: 20px 0 28px;
+  height: 96px;
+  margin: 14px 0 24px;
   font-size: var(--mantine-font-size-xs);
   font-variant-numeric: tabular-nums;
   color: var(--recap-muted);
+}
+
+.recap-chart-skeleton {
+  min-height: 237px;
+}
+
+.recap-calendar-skeleton {
+  min-height: 197px;
 }
 
 .recap-axis {
@@ -141,7 +173,8 @@
 }
 
 .recap-bar-fill {
-  width: 70%;
+  width: 62%;
+  max-width: 24px;
   border-radius: 3px 3px 0 0;
   background: var(--recap-bar);
 }
@@ -161,7 +194,48 @@
   font-weight: 700;
 }
 
+.recap .recap-calendar-card {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 4.5fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.recap-calendar-summary dl {
+  margin-top: 16px;
+  display: grid;
+  gap: 6px;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.recap-calendar-summary dl > div {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.recap-calendar-summary dt {
+  color: var(--recap-muted);
+}
+
+.recap-calendar-summary dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-calendar-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: 8px;
+  font-size: var(--mantine-font-size-sm);
+}
+
 .recap-calendar {
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
@@ -169,7 +243,7 @@
 
 .recap-half {
   display: grid;
-  gap: clamp(2px, 0.25cqi, 4px);
+  gap: 2px;
 }
 
 .recap-month {
@@ -180,7 +254,7 @@
 }
 
 .recap-cell {
-  background: var(--recap-line);
+  background: var(--recap-empty);
   border-radius: 2px;
   aspect-ratio: 1;
 }
@@ -190,10 +264,7 @@ button.recap-cell {
 }
 
 .recap-cell[data-level="1"] {
-  background: light-dark(
-    var(--mantine-color-blue-1),
-    var(--mantine-color-blue-9)
-  );
+  background: var(--recap-low);
 }
 
 .recap-cell[data-level="2"] {
@@ -201,10 +272,7 @@ button.recap-cell {
 }
 
 .recap-cell[data-level="3"] {
-  background: light-dark(
-    var(--mantine-color-blue-5),
-    var(--mantine-color-blue-6)
-  );
+  background: var(--recap-high);
 }
 
 .recap-cell[data-level="4"] {
@@ -212,6 +280,7 @@ button.recap-cell {
 }
 
 .recap-cell[data-active="true"],
+.recap-cell:focus-visible,
 .recap-bar:focus-within:has(:focus-visible) {
   outline: 2px solid var(--recap-accent);
   outline-offset: 1px;
@@ -244,7 +313,7 @@ button.recap-cell {
 .recap-filters > button:hover {
   border-color: var(--recap-accent);
   color: var(--recap-accent);
-  background: var(--mantine-color-blue-light);
+  background: var(--recap-tint);
 }
 
 .recap-highlights .traq-message-card {
@@ -270,11 +339,49 @@ button.recap-cell {
   .recap-charts {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .recap .recap-calendar-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .recap-calendar-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .recap-calendar-summary dl {
+    display: flex;
+    margin-top: 0;
+    gap: 16px;
+  }
 }
 
 @container (max-width: 44rem) {
   .recap-calendar {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recap-half {
+    width: 100%;
+    max-width: 18.5rem;
+    margin-inline: auto;
+  }
+
+  .recap-calendar-skeleton {
+    min-height: 300px;
+  }
+
+  .recap-comparison {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .recap-comparison > .mantine-Skeleton-root {
+    margin-block: calc((1.5em - 14px) / 2);
   }
 }
 
@@ -303,8 +410,32 @@ button.recap-cell {
     display: none;
   }
 
-  .recap-total strong {
+  .recap-total {
     font-size: clamp(1.125rem, 6cqi, 1.5rem);
+  }
+
+  .recap-calendar-footer {
+    font-size: var(--mantine-font-size-xs);
+  }
+
+  .recap-calendar-summary dl {
+    gap: 12px;
+    font-size: var(--mantine-font-size-xs);
+  }
+
+  .recap-calendar-summary dl > div {
+    flex-direction: column;
+    align-items: end;
+    gap: 0;
+  }
+
+  .recap-calendar-footer > [aria-hidden] {
+    gap: 2px;
+  }
+
+  .recap-calendar-footer .recap-cell {
+    width: 8px;
+    height: 8px;
   }
 
   .recap-chart[data-unit="月"] .recap-bar:nth-child(even) .recap-tick {

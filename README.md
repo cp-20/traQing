@@ -18,6 +18,10 @@
 
 [集計の定義、表示時間の比較と再現手順](./docs/recap.md)
 
+## フロントエンドの性能
+
+[画面別の初期表示時間、JSのサイズ、API件数とCLSの計測手順](./docs/frontend-performance.md)
+
 ## APIドキュメント
 
 TODO: 後で整備する
