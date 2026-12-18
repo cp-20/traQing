@@ -17,7 +17,7 @@ export const YourRecapPage: FC = () => {
     );
   }
 
-  const redirectTo = `/users/${me.name}/recap/${year}`;
+  const redirectTo = `/users/${encodeURIComponent(me.name)}/recap/${encodeURIComponent(year)}`;
 
   return <Navigate replace to={redirectTo} />;
 };

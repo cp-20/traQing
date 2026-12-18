@@ -6,6 +6,9 @@ import {
   getMessages,
   getMessagesRanking,
   getMessagesTimeline,
+  getRecap,
+  getRecapHighlights,
+  getRecapYearStats,
   getReceivedMessageStampsRanking,
   getStampRanking,
   getStamps,
@@ -123,7 +126,52 @@ export const getSubscriptionRankingCached = memorizeWithKey(60, 'subscriptionRan
 export const getStampsCached = memorizeWithKey(60, 'stamps', getStamps);
 export const getStampsMeanUsageCached = memorizeWithKey(60, 'stampsMeanUsage', getStampsMeanUsage);
 
+const getRecapCached = memorizeWithKey(60, 'recap', getRecap, 256);
+const getRecapYearStatsCached = memorizeWithKey(300, 'recapYearStats', getRecapYearStats, 8);
+export const getRecapHighlightsCached = memorizeWithKey(60, 'recapHighlights', getRecapHighlights, 256);
+
+type RecapQuery = Parameters<typeof getRecap>[0];
+export const getPersonalRecap = async (query: RecapQuery) => {
+  const { givenStamps, receivedStamps, ...recap } = await getRecapCached(query);
+  return {
+    ...recap,
+    givenStampCount: givenStamps.length,
+    receivedStampCount: receivedStamps.length,
+    givenStamps: givenStamps.slice(0, 10),
+    receivedStamps: receivedStamps.slice(0, 10),
+  };
+};
+
+export const getRecapComparison = async (query: RecapQuery) => {
+  const [recap, stats] = await Promise.all([getRecapCached(query), getRecapYearStatsCached(query.year)]);
+  const rank = (field: keyof typeof recap.current) => {
+    const value = recap.current[field];
+    return value === 0 ? null : stats[field].filter((other) => other > value).length + 1;
+  };
+  const byRatio = (stamps: typeof recap.givenStamps, direction: 'given' | 'received') =>
+    stamps
+      .flatMap((s) => {
+        const mean = stats.means.get(s.stamp)?.[direction];
+        return mean ? [{ ...s, ratio: s.count / mean }] : [];
+      })
+      .sort((a, b) => b.ratio - a.ratio)
+      .slice(0, 10);
+  return {
+    ranks: {
+      messages: rank('messages'),
+      characters: rank('characters'),
+      given: rank('given'),
+      received: rank('received'),
+    },
+    givenStamps: byRatio(recap.givenStamps, 'given'),
+    receivedStamps: byRatio(recap.receivedStamps, 'received'),
+  };
+};
+
 export const forgotCaches = () => {
+  purgeCache('recap');
+  purgeCache('recapHighlights');
+  purgeCache('recapYearStats');
   purgeCache('messages');
   purgeCache('messageContents');
   purgeCache('channelMessageRanking');

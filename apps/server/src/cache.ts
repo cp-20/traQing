@@ -7,54 +7,38 @@ export class TTLCache<K, V> {
   private cache: Map<K, CacheValue<V>> = new Map();
   private pending: Map<K, Promise<V>> = new Map();
 
-  constructor(private ttl: number) {}
+  constructor(
+    private ttl: number,
+    private maxEntries = Number.POSITIVE_INFINITY,
+  ) {}
 
-  // TTLをチェックして、期限切れのデータを削除
-  private isExpired(key: K): boolean {
-    const cacheEntry = this.cache.get(key);
-    if (!cacheEntry) return true;
-    return Date.now() > cacheEntry.expiresAt;
-  }
-
-  // データをキャッシュに保存
   private setCache(key: K, value: V) {
-    this.cache.set(key, {
-      value,
-      expiresAt: Date.now() + this.ttl * 1000,
-    });
+    if (this.maxEntries <= 0) return;
+    if (this.cache.size >= this.maxEntries) {
+      const oldest = this.cache.keys().next();
+      if (!oldest.done) this.cache.delete(oldest.value);
+    }
+    this.cache.set(key, { value, expiresAt: Date.now() + this.ttl * 1000 });
   }
 
-  // キャッシュを取得するメソッド。キャッシュがないか期限切れの場合はfetcherを実行する
   async get(key: K, fetcher: () => Promise<V>): Promise<V> {
-    if (this.cache.has(key) && !this.isExpired(key)) {
-      // biome-ignore lint/style/noNonNullAssertion: hasでチェックしているため
-      return this.cache.get(key)!.value;
+    const cached = this.cache.get(key);
+    if (cached && Date.now() <= cached.expiresAt) return cached.value;
+    if (cached) this.cache.delete(key);
+
+    const pending = this.pending.get(key);
+    if (pending) return pending;
+
+    const request = fetcher();
+    this.pending.set(key, request);
+    try {
+      const value = await request;
+      // 集計中にpurgeされた場合は、更新前の結果を保存しない。
+      if (this.pending.get(key) === request) this.setCache(key, value);
+      return value;
+    } finally {
+      if (this.pending.get(key) === request) this.pending.delete(key);
     }
-
-    // 同じキーのリクエストが進行中かどうか確認
-    if (this.pending.has(key)) {
-      // biome-ignore lint/style/noNonNullAssertion: hasでチェックしているため
-      return this.pending.get(key)!;
-    }
-
-    // 新たなリクエストを作成
-    const pendingPromise = new Promise<V>(async (resolve, reject) => {
-      try {
-        const value = await fetcher();
-        this.setCache(key, value);
-        resolve(value);
-      } catch (error) {
-        reject(error);
-      } finally {
-        // リクエスト完了後はpendingから削除
-        this.pending.delete(key);
-      }
-    });
-
-    // pendingに追加
-    this.pending.set(key, pendingPromise);
-
-    return pendingPromise;
   }
 
   list() {
@@ -62,8 +46,8 @@ export class TTLCache<K, V> {
   }
 
   purge() {
-    // purge all cache
     this.cache.clear();
+    this.pending.clear();
   }
 }
 
@@ -95,8 +79,9 @@ export const memorizeWithKey = <Args extends unknown[], Result>(
   ttl: number,
   key: string,
   fn: (...args: Args) => Promise<Result>,
+  maxEntries?: number,
 ): ((...args: Args) => Promise<Result>) => {
-  const cache = new TTLCache<string, Result>(ttl);
+  const cache = new TTLCache<string, Result>(ttl, maxEntries);
   masterCache.set(key, cache);
 
   const fetcher = async (...args: Args): Promise<Result> => {
