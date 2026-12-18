@@ -4,6 +4,8 @@ import { browser, dist, open, server } from './browser';
 const checkPage = async (width: number, dark: boolean) => {
   const { page, goto, calls, errors } = await open(width, dark);
   page.setDefaultTimeout(8000);
+  // 2024年を当年として開き、ほかの画面の初期期間も合成データに合わせる。
+  await page.clock.setFixedTime(new Date('2024-12-01T10:00:00+09:00'));
   const assertWidth = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   const { promise, resolve } = Promise.withResolvers<void>();
   await page.route(
@@ -19,7 +21,8 @@ const checkPage = async (width: number, dark: boolean) => {
   assert.equal(new URL(page.url()).pathname, '/users/recap/recap/2024');
   assert.equal(await page.locator('button.recap-cell').count(), 366);
   await page.locator('.recap-lists a[href^="/stamps/"]').first().waitFor();
-  assert.equal(await page.getByText(/^前年比 [−+][\d.]+%/).count(), 4);
+  assert.equal(await page.getByText(/年初から現在まで|前年通年/).count(), 0);
+  assert.equal(await page.getByText(/^前年比 [−+][\d.,]+%$/).count(), 4);
   assert.equal(await page.getByText('前年と比較', { exact: true }).count(), 0);
   const chartTop = () => page.locator('.recap-charts').evaluate((el) => el.getBoundingClientRect().top);
   const top = await chartTop();
@@ -84,10 +87,33 @@ const checkPage = async (width: number, dark: boolean) => {
   await page.getByText('残り7件を見る').click();
   await page.locator('.traq-markdown').nth(9).waitFor();
   await assertWidth();
+  // 前年の値だけを差し替え、増加・減少・同数・実績なしを同時に確認する。
+  await page.route(
+    '**/api/recap?*',
+    async (route) => {
+      const response = await server.request(`/recap${new URL(route.request().url()).search}`);
+      const data = await response.json();
+      const { messages, characters, given } = data.current;
+      const previous = { messages: messages / 2, characters: characters * 2, given, received: 0 };
+      await route.fulfill({ json: { ...data, previous } });
+    },
+    { times: 1 },
+  );
   await page.getByRole('link', { name: '2023年の振り返り' }).click();
   await page.getByRole('heading', { name: '2023年の振り返り' }).waitFor();
   await page.locator('.recap-calendar').waitFor();
   assert.equal(await page.locator('button.recap-cell').count(), 365);
+  const comparisons = page.locator('.recap-comparison > span:first-child');
+  assert.deepEqual(await comparisons.allTextContents(), ['前年比 +100%', '前年比 −50%', '前年比 0%', '前年実績なし']);
+  assert.equal(await comparisons.nth(0).locator('.tabler-icon-arrow-up-right').count(), 1);
+  assert.equal(await comparisons.nth(1).locator('.tabler-icon-arrow-down-right').count(), 1);
+  assert.equal(await comparisons.nth(2).locator('.tabler-icon-arrow-right').count(), 1);
+  assert.equal(await comparisons.nth(3).locator('svg').count(), 0);
+  const readColors = (elements: Element[]) => elements.map((element) => getComputedStyle(element).color);
+  const colors = await comparisons.locator('.recap-change').evaluateAll(readColors);
+  assert.equal(new Set(colors).size, 3);
+  assert.deepEqual(await comparisons.locator('svg').evaluateAll(readColors), colors);
+  await assertWidth();
   await goto('/users/recap/recap/2022');
   await page.getByText('2022年の投稿やリアクションはありません。').waitFor();
 
@@ -100,8 +126,6 @@ const checkPage = async (width: number, dark: boolean) => {
     await goto('/your-recap/2024');
     await page.getByText('再試行').click();
     await page.locator('.recap-calendar').waitFor();
-    // Playgroundとランキングの初期期間が合成データの期間に入るようにする。
-    await page.clock.setFixedTime(new Date('2024-12-01T10:00:00+09:00'));
     await goto('/playground');
     await page.locator('.traqing-table tbody tr').first().waitFor();
     await goto('/users');

@@ -94,6 +94,22 @@
   min-width: 6.75em;
 }
 
+.recap-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.recap-change[data-color="green"] {
+  color: light-dark(#237638, var(--mantine-color-green-4));
+}
+
+.recap-change[data-color="red"] {
+  color: light-dark(var(--mantine-color-red-9), var(--mantine-color-red-4));
+}
+
 .recap-total strong {
   color: light-dark(var(--mantine-color-gray-9), var(--mantine-color-dark-0));
   line-height: 1.3;

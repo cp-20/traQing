@@ -3,8 +3,9 @@ import { IconHeart, IconMessage, IconMoodPlus, IconTextSize } from '@tabler/icon
 import type { FC } from 'react';
 import { Card } from '@/components/Card';
 import { RankingIcon } from '@/components/RankingIcon';
+import { getTrendStyle } from '@/components/stats/trend';
 import { type Recap, useRecapComparison } from '@/hooks/useRecap';
-import { formatCount, formatYearChange, yearInJapan } from './activity';
+import { formatCount, formatYearChange } from './activity';
 import { type CommonRecapComponentProps, Retry } from './common';
 
 const metrics = [
@@ -13,6 +14,21 @@ const metrics = [
   { field: 'given', label: 'つけたリアクション', unit: '件', Icon: IconMoodPlus },
   { field: 'received', label: 'もらったリアクション', unit: '件', Icon: IconHeart },
 ] as const;
+
+const YearChange: FC<{ current: number; previous: number }> = ({ current, previous }) => {
+  const change = formatYearChange(current, previous);
+  if (change === null) return <span>前年実績なし</span>;
+  const { Icon, color } = getTrendStyle(current - previous);
+  return (
+    <span className="gap-1">
+      前年比{' '}
+      <span className="recap-change" data-color={color}>
+        {change}
+        <Icon size={14} stroke={2} aria-hidden />
+      </span>
+    </span>
+  );
+};
 
 const Rank: FC<{ value: number | null | undefined }> = ({ value }) => {
   if (value === undefined) return <Skeleton height={14} width={68} />;
@@ -32,7 +48,6 @@ export const RecapStats: FC<CommonRecapComponentProps & { data?: Recap }> = ({ d
     <Card>
       <div className="recap-heading">
         <h2>年間の記録</h2>
-        {year === yearInJapan() && <span className="recap-muted text-xs">年初から現在までを前年通年と比較</span>}
       </div>
       <dl className="recap-metrics" aria-busy={!data || comparison.isLoading}>
         {metrics.map(({ field, label, unit, Icon }) => (
@@ -53,7 +68,7 @@ export const RecapStats: FC<CommonRecapComponentProps & { data?: Recap }> = ({ d
             </dd>
             <dd className="recap-comparison recap-muted text-sm">
               {data ? (
-                <span>{formatYearChange(data.current[field], data.previous[field])}</span>
+                <YearChange current={data.current[field]} previous={data.previous[field]} />
               ) : (
                 <Skeleton height={14} width={80} />
               )}
