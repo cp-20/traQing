@@ -20,10 +20,11 @@ const getChannelIndex = weakMemoize(
   }),
 );
 
-export const useChannels = () => {
-  const { data: channels } = useChannelsData();
+export const useChannels = (enabled = true) => {
+  const { data: channels } = useChannelsData(enabled);
   const { byId, byNameAndParent } = channels ? getChannelIndex(channels) : emptyChannelIndex;
 
+  const getChannel = useCallback((id: string) => byId.get(id), [byId]);
   const getChannelId = useCallback(
     (fullname: string): string | undefined => {
       if (!channels) return undefined;
@@ -66,5 +67,5 @@ export const useChannels = () => {
     [getChannelName],
   );
 
-  return { channels, getChannelId, getChannelName, getSummedChannelName };
+  return { channels, getChannel, getChannelId, getChannelName, getSummedChannelName };
 };

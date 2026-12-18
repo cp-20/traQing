@@ -3,10 +3,10 @@ import { type FC, useState } from 'react';
 import { Link } from 'react-router';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
+import { TopStampsTimeline } from '@/components/DeferredChart';
 import { StampIcon } from '@/components/icons/StampIcon';
 import { StampRanking } from '@/components/rankings/StampRanking';
 import { StampImage } from '@/components/StampImage';
-import { TopStampsTimeline } from '@/components/timelines/TopStampsTimeline';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
 import { useMessageStamps } from '@/hooks/useMessageStamps';
 import { searchStamps } from '@/lib/search';
@@ -63,7 +63,7 @@ export const StampOverviewPage: FC = () => {
             選択期間
           </Badge>
         </Group>
-        <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">
+        <div className="grid grid-cols-2 max-lg:grid-cols-1 max-lg:ranking-stack gap-4">
           <StampRanking limit={20} range={range.value} />
           <div>
             <TopStampsTimeline range={range.value} />

@@ -1,12 +1,10 @@
 import { Skeleton, Text } from '@mantine/core';
-import type { Store, traQMarkdownIt } from '@traptitech/traq-markdown-it';
-import { type FC, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from '@/hooks/useAuth';
+import type { FC, ReactNode } from 'react';
+import { NearViewport } from '@/components/NearViewport';
 import { useChannels } from '@/hooks/useChannels';
-import { useGroups } from '@/hooks/useGroups';
 import { useMessage } from '@/hooks/useMessage';
-import { useMessageStamps } from '@/hooks/useMessageStamps';
 import { useUsers } from '@/hooks/useUsers';
+import { useRenderedMessage } from './MessageProvider';
 import './TraqMessage.css';
 import { useOpenGraph } from '@/hooks/useOpenGraph';
 import { StampImage } from '../StampImage';
@@ -26,82 +24,35 @@ type TraqMessageProps = {
   annotation?: ReactNode;
 };
 
+export const DeferredMessage: FC<TraqMessageProps> = (props) => (
+  <NearViewport fallback={<TraqMessageSkeleton />}>
+    <TraqMessage {...props} />
+  </NearViewport>
+);
+
 export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => {
-  const messageContainerRef = useRef<HTMLDivElement>(null);
-  const { getUserFromId, users } = useUsers();
-  const { me } = useAuth();
+  const { getUserFromId } = useUsers();
+  const { getChannelName } = useChannels();
   const { message } = useMessage(messageId);
-  const { groups } = useGroups();
-  const { channels, getChannelName } = useChannels();
-  const { stamps } = useMessageStamps();
-
-  const store: Readonly<Store> | null = useMemo(() => {
-    if (
-      users === undefined ||
-      groups === undefined ||
-      me === undefined ||
-      channels === undefined ||
-      stamps === undefined
-    )
-      return null;
-
-    const store: Store = {
-      // biome-ignore lint/style/noNonNullAssertion: 簡便のため
-      getUser: (userId) => users.find((u) => u.id === userId)!,
-      // biome-ignore lint/style/noNonNullAssertion: 簡便のため
-      getChannel: (channelId: string) => channels.find((c) => c.id === channelId)!,
-      // biome-ignore lint/style/noNonNullAssertion: 簡便のため
-      getUserGroup: (groupId: string) => groups.find((g) => g.id === groupId)!,
-      // biome-ignore lint/style/noNonNullAssertion: 簡便のため
-      getMe: () => me!,
-      // biome-ignore lint/style/noNonNullAssertion: 簡便のため
-      getStampByName: (name: string) => stamps.find((s) => s.name === name)!,
-      // biome-ignore lint/style/noNonNullAssertion: 簡便のため
-      getUserByName: (name: string) => users.find((u) => u.name === name)!,
-      generateUserHref: (id: string) => `https://q.trap.jp/user/${id}`,
-      generateUserGroupHref: (id: string) => `https://q.trap.jp/group/${id}`,
-      generateChannelHref: (id: string) => `https://q.trap.jp/channel/${id}`,
-      generateStampHref: (fileId: string) => {
-        const stamp = stamps.find((s) => s.fileId === fileId);
-        if (stamp === undefined) return `/api/files/${fileId}`;
-        return `https://image-proxy.trap.jp/stamp/${stamp.id}?format=webp&width=64&height=64`;
-      },
-    };
-
-    return store;
-  }, [users, groups, me, channels, stamps]);
-
-  const [markdownIt, setMarkdownIt] = useState<traQMarkdownIt | null>(null);
-  useEffect(() => {
-    import('@traptitech/traq-markdown-it').then(({ traQMarkdownIt }) => {
-      if (store === null) return;
-      setMarkdownIt(new traQMarkdownIt(store, undefined, 'https://q.trap.jp'));
-    });
-  }, [store]);
-
-  if (message === undefined) {
-    return <TraqMessageSkeleton />;
-  }
-  const user = getUserFromId(message.userId);
-  if (user === undefined) {
-    return <TraqMessageSkeleton />;
-  }
-  if (markdownIt === null) {
-    return <TraqMessageSkeleton />;
-  }
+  const markdown = useRenderedMessage(message?.content);
+  const user = message && getUserFromId(message.userId);
+  if (!message || !user || !markdown) return <TraqMessageSkeleton />;
 
   const channel = getChannelName(message.channelId);
-
-  const markdown = markdownIt.render(message.content);
-
   const quotedMessages = markdown.embeddings
     .filter((e) => e.type === 'message')
-    .map((e) => <QuotedMessage key={e.id} messageId={e.id} markdownIt={markdownIt} />);
+    .map((e) => <QuotedMessage key={e.id} messageId={e.id} />);
   const attachedImages = markdown.embeddings
     .filter((e) => e.type === 'file')
     .map((e) => (
-      <div key={e.id} className="max-w-64">
-        <img src={`/api/files/${e.id}`} alt="" />
+      <div key={e.id} className="w-64 max-w-full aspect-video">
+        <img
+          className="w-full h-full object-contain"
+          loading="lazy"
+          decoding="async"
+          src={`/api/files/${e.id}`}
+          alt=""
+        />
       </div>
     ));
   const urlRichPreviews = markdown.embeddings
@@ -125,8 +76,8 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
 
   return (
     <div className="traq-message-card p-4 rounded-md flex flex-col">
-      <div className="flex flex-col gap-2" ref={messageContainerRef}>
-        <div className="flex gap-1 items-center">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-1 items-center">
           <UserAvatar user={user} size={24} />
           <Text fw="bold">{user.displayName}</Text>
           <Text>(@{user.name})</Text>
@@ -138,9 +89,9 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
         <div className="flex flex-col gap-1 min-w-0 flex-1">
           {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Markdownレンダリング処理を外部でやるため */}
           <div className="traq-markdown" dangerouslySetInnerHTML={{ __html: markdown.renderedText }} />
-          <div className="space-y-2">{quotedMessages}</div>
-          <div className="flex flex-wrap gap-2">{attachedImages}</div>
-          <div>{urlRichPreviews}</div>
+          {quotedMessages.length > 0 && <div className="space-y-2">{quotedMessages}</div>}
+          {attachedImages.length > 0 && <div className="flex flex-wrap gap-2">{attachedImages}</div>}
+          {urlRichPreviews.length > 0 && <div>{urlRichPreviews}</div>}
         </div>
       </div>
       <div className="flex gap-1 flex-wrap">
@@ -151,7 +102,7 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
           </div>
         ))}
       </div>
-      <div className="traq-message-footer flex gap-1 justify-between mt-1">
+      <div className="traq-message-footer flex flex-wrap gap-1 justify-between mt-auto pt-1">
         <a href={`https://q.trap.jp/messages/${messageId}`} className="font-medium hover:underline">
           traQで開く
         </a>
@@ -161,24 +112,24 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
   );
 };
 
-type QuotedMessageProps = { messageId: string; markdownIt: traQMarkdownIt };
+type QuotedMessageProps = { messageId: string };
 
-const QuotedMessage: FC<QuotedMessageProps> = ({ messageId, markdownIt }) => {
+const QuotedMessage: FC<QuotedMessageProps> = ({ messageId }) => {
   const { getUserFromId } = useUsers();
   const { getChannelName } = useChannels();
   const { message } = useMessage(messageId);
-  if (message === undefined) {
-    return <Skeleton h={12} />;
+  const markdown = useRenderedMessage(message?.content);
+  if (!message || !markdown) {
+    return <Skeleton h={80} />;
   }
 
   const user = getUserFromId(message.userId);
   if (user === undefined) {
-    return <Skeleton h={12} />;
+    return <Skeleton h={80} />;
   }
 
   const channel = getChannelName(message.channelId);
 
-  const markdown = markdownIt.render(message.content);
   return (
     <div className="traq-message-quote pl-2 py-1">
       <div className="flex gap-1">
@@ -204,33 +155,26 @@ const QuotedMessage: FC<QuotedMessageProps> = ({ messageId, markdownIt }) => {
   );
 };
 
-const TraqMessageSkeleton: FC = () => {
-  return (
-    <div className="traq-message-card p-4 rounded-md flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <div className="flex gap-1 items-center">
-          <div>
-            <Skeleton w={24} h={24} circle />
-          </div>
-          <Skeleton h={16} w="50%" radius="sm" />
-        </div>
-        <div className="flex flex-col gap-1 min-w-0 flex-1">
-          <Skeleton h={12} mb={4} radius="md" />
-          <Skeleton h={12} mb={4} radius="md" />
-          <Skeleton h={12} radius="md" width="70%" />
-        </div>
-      </div>
-      <span className="font-medium hover:underline">traQで開く</span>
+export const TraqMessageSkeleton: FC = () => (
+  <div className="traq-message-card p-4 rounded-md flex flex-col gap-3" aria-hidden>
+    <div className="flex items-center gap-2">
+      <Skeleton w={24} h={24} circle />
+      <Skeleton h={16} w="50%" />
     </div>
-  );
-};
+    <Skeleton h={12} />
+    <Skeleton h={12} w="70%" />
+    <div className="mt-auto">
+      <Skeleton h={16} w={92} />
+    </div>
+  </div>
+);
 
 type UrlRichPreviewProps = { url: string };
 
 const UrlRichPreview: FC<UrlRichPreviewProps> = ({ url }) => {
   const data = useOpenGraph(url);
 
-  if (data.status === 'loading') return <Skeleton h={64} w={384} className="mb-2" />;
+  if (data.status === 'loading') return <Skeleton h={104} maw={384} className="mb-4" />;
   if (data.status === 'error') return null;
 
   const og = data.data;
@@ -241,12 +185,20 @@ const UrlRichPreview: FC<UrlRichPreviewProps> = ({ url }) => {
       className="traq-message-preview rounded-md flex flex-col gap-2 mb-4 transition-all duration-200 max-w-96"
     >
       {og.type === 'article' && og.image && (
-        <div className="flex justify-center">
-          <img src={og.image} alt="" />
+        <div className="aspect-video">
+          <img className="w-full h-full object-contain" src={og.image} alt="" loading="lazy" decoding="async" />
         </div>
       )}
       <div className="flex items-center">
-        {og.type === 'summary' && og.image && <div className="border-r max-w-24">{<img src={og.image} alt="" />}</div>}
+        {og.type === 'summary' && og.image && (
+          <img
+            className="border-r size-24 shrink-0 object-contain"
+            src={og.image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        )}
         <div className="px-4 py-2">
           <Text fz="sm" className="font-semibold">
             {og.title}

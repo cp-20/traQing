@@ -1,81 +1,52 @@
 import type { Channel, Stamp, User, UserGroup } from 'traq-bot-ts';
+import { weakMemoize } from '../utils/weakMemoize';
 
-const sort = (a: string, b: string, keyword: string, indexOfMap: Map<string, number>) => {
-  const aIndex = indexOfMap.get(a) ?? a.toLowerCase().indexOf(keyword.toLowerCase());
-  const bIndex = indexOfMap.get(b) ?? a.toLowerCase().indexOf(keyword.toLowerCase());
-  return aIndex > bIndex
-    ? 1
-    : aIndex < bIndex
-      ? -1
-      : a.length > b.length
-        ? 1
-        : a.length < b.length
-          ? -1
-          : a > b
-            ? 1
-            : a < b
-              ? -1
-              : 0;
-};
+type Named = { name: string; displayName?: string; parentId?: string | null };
 
-const memorized = <T>(fn: (contents: T[], keyword: string) => T[]) => {
-  const cache = new Map<string, T[]>();
-  return (contents: T[], keyword: string) => {
-    if (!cache.has(`${contents.length}-${keyword}`)) {
-      cache.set(`${contents.length}-${keyword}`, fn(contents, keyword));
+// 同じ一覧では小文字化と直近1件の検索結果を共有する。過去のキーワードを保持し続けない。
+const createSearch = weakMemoize(<T extends Named>(items: T[]) => {
+  const names = items.map((item) => item.name.toLowerCase());
+  let lastKeyword: string | undefined;
+  let matches: T[] = [];
+  return (keyword: string) => {
+    if (keyword === lastKeyword) return matches;
+    const lower = keyword.toLowerCase();
+    const hits: { item: T; position: number }[] = [];
+    for (const [i, item] of items.entries()) {
+      const position = names[i].indexOf(lower);
+      if (position >= 0 || item.displayName?.includes(keyword)) {
+        hits.push({ item, position: position < 0 ? Number.POSITIVE_INFINITY : position });
+      }
     }
-    // biome-ignore lint/style/noNonNullAssertion: 自明に存在する
-    return cache.get(`${contents.length}-${keyword}`)!;
-  };
-};
-
-export const searchUsers = memorized((users: User[], keyword: string) => {
-  const lowercasedKeyword = keyword.toLowerCase();
-  const keywordIndexOfMap = new Map(users.map((user) => [user.id, user.name.toLowerCase().indexOf(lowercasedKeyword)]));
-  return users
-    .filter((user) => user.name.toLowerCase().includes(lowercasedKeyword) || user.displayName.includes(keyword))
-    .sort((a, b) => sort(a.name, b.name, lowercasedKeyword, keywordIndexOfMap));
-});
-
-export const searchChannels = memorized((channels: Channel[], keyword: string) => {
-  const channelMap = new Map(channels.map((channel) => [channel.id, channel]));
-  const paths = keyword.split('/');
-  const search = (channels: Channel[], keyword: string) => {
-    const lowercasedKeyword = keyword.toLowerCase();
-    const keywordIndexOfMap = new Map(
-      channels.map((channel) => [channel.id, channel.name.toLowerCase().indexOf(lowercasedKeyword)]),
+    hits.sort(
+      (a, b) =>
+        Number(!!a.item.parentId) - Number(!!b.item.parentId) ||
+        a.position - b.position ||
+        a.item.name.length - b.item.name.length ||
+        (a.item.name < b.item.name ? -1 : a.item.name > b.item.name ? 1 : 0),
     );
-    return channels
-      .filter((channel) => channel.name.toLowerCase().includes(lowercasedKeyword))
-      .sort((a, b) => (a.parentId ? 1 : b.parentId ? -1 : sort(a.name, b.name, lowercasedKeyword, keywordIndexOfMap)));
+    lastKeyword = keyword;
+    matches = hits.map(({ item }) => item);
+    return matches;
   };
-  let filtered = channels;
-  for (const [i, path] of paths.entries()) {
-    filtered = search(filtered, path);
-    if (filtered.length === 0) return [];
-    if (paths.length === i + 1) return filtered;
-    // biome-ignore lint/style/noNonNullAssertion: 必ず channel は存在する
-    filtered = filtered.flatMap((v) => v.children.map((id) => channelMap.get(id)!));
+});
+
+export const searchUsers = (users: User[], keyword: string) => createSearch(users)(keyword);
+export const searchStamps = (stamps: Stamp[], keyword: string) => createSearch(stamps)(keyword);
+export const searchGroups = (groups: UserGroup[], keyword: string) => createSearch(groups)(keyword);
+
+const channelsById = weakMemoize((channels: Channel[]) => new Map(channels.map((c) => [c.id, c])));
+
+export const searchChannels = (channels: Channel[], keyword: string) => {
+  const [root, ...paths] = keyword.split('/');
+  let matches = createSearch(channels)(root);
+  for (const path of paths) {
+    const byId = channelsById(channels);
+    const children = matches
+      .flatMap((channel) => channel.children)
+      .map((id) => byId.get(id))
+      .filter((c) => c !== undefined);
+    matches = createSearch(children)(path);
   }
-  return [];
-});
-
-export const searchStamps = memorized((stamps: Stamp[], keyword: string) => {
-  const lowercasedKeyword = keyword.toLowerCase();
-  const keywordIndexOfMap = new Map(
-    stamps.map((stamp) => [stamp.id, stamp.name.toLowerCase().indexOf(lowercasedKeyword)]),
-  );
-  return stamps
-    .filter((prof) => prof.name.toLowerCase().includes(lowercasedKeyword))
-    .sort((a, b) => sort(a.name, b.name, lowercasedKeyword, keywordIndexOfMap));
-});
-
-export const searchGroups = memorized((groups: UserGroup[], keyword: string) => {
-  const lowercasedKeyword = keyword.toLowerCase();
-  const keywordIndexOfMap = new Map(
-    groups.map((group) => [group.id, group.name.toLowerCase().indexOf(lowercasedKeyword)]),
-  );
-  return groups
-    .filter((group) => group.name.toLowerCase().includes(lowercasedKeyword))
-    .sort((a, b) => sort(a.name, b.name, lowercasedKeyword, keywordIndexOfMap));
-});
+  return matches;
+};

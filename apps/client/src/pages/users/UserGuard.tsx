@@ -1,31 +1,30 @@
-import { Loader } from '@mantine/core';
-import clsx from 'clsx';
 import type { FC } from 'react';
 import { Link, Outlet, useParams } from 'react-router';
-import { useUsers } from '@/hooks/useUsers';
+import type { User } from 'traq-bot-ts';
+import { PageLoader } from '@/components/PageLoader';
+import { useMeData, useUsersData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
+import { indexByIdAndName } from '@/utils/indexByIdAndName';
 
 export type UserContext = {
-  userId: string;
+  user: User;
 };
 
 export const UserGuard: FC = () => {
   const { username } = useParams<{ username: string }>();
-  const { getUserId, users } = useUsers();
   assert(username);
-  const userId = getUserId(username);
+  const { data: me } = useMeData();
+  const self = me?.name === username;
+  const { data: users } = useUsersData(!self);
+  const user = self ? me : users && indexByIdAndName(users).byName.get(username);
+
+  if (!user && !users) return <PageLoader />;
 
   return (
-    <div className="traqing-loading-host relative">
-      <div
-        className={clsx(
-          'traqing-loading-overlay grid place-content-center absolute inset-0 duration-200 transition-all ease-in',
-          users !== undefined && 'invisible opacity-0',
-        )}
-      >
-        <Loader type="bars" size="xl" />
-      </div>
-      {users !== undefined && !userId && (
+    <div className="traqing-loading-host">
+      {user ? (
+        <Outlet context={{ user } satisfies UserContext} />
+      ) : (
         <div className="min-h-screen flex flex-col justify-center items-center gap-4">
           <div className="text-2xl font-semibold">
             <span>@{username}</span>
@@ -38,7 +37,6 @@ export const UserGuard: FC = () => {
           </div>
         </div>
       )}
-      {userId && <Outlet context={{ userId }} />}
     </div>
   );
 };

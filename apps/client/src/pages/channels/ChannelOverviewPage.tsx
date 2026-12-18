@@ -3,13 +3,13 @@ import { type FC, useState } from 'react';
 import { Link } from 'react-router';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
+import { TopChannelMessagesTimeline } from '@/components/DeferredChart';
 import { ChannelIcon } from '@/components/icons/ChannelIcon';
 import {
   MessagesChannelRanking,
   StampsChannelRanking,
   SubscribersChannelRanking,
 } from '@/components/rankings/ChannelRanking';
-import { TopChannelMessagesTimeline } from '@/components/timelines/TopMessagesTimeline';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
 import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useChannels } from '@/hooks/useChannels';
@@ -68,7 +68,7 @@ export const ChannelOverviewPage: FC = () => {
             選択期間
           </Badge>
         </Group>
-        <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">
+        <div className="grid grid-cols-2 max-lg:grid-cols-1 max-lg:ranking-stack gap-4">
           <MessagesChannelRanking limit={20} range={range.value} />
           <div>
             <TopChannelMessagesTimeline range={range.value} />
@@ -76,7 +76,7 @@ export const ChannelOverviewPage: FC = () => {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4">
+      <div className="grid grid-cols-2 max-lg:grid-cols-1 max-lg:ranking-stack gap-4">
         <Card>
           <Group justify="space-between" mb="sm">
             <Title order={2} size="h4">

@@ -27,11 +27,11 @@ export const StampPicker: FC<StampPickerProps> = ({ reducer, textInputProps }) =
   const { setStampId } = reducer.actions;
   const [keyword, setKeyword] = useState<string>('');
   const [opened, setOpened] = useState(false);
-  const { stamps } = useMessageStamps();
+  const { stamps, getStamp, getStampId } = useMessageStamps();
 
-  const currentStamp = stamps?.find((s) => s.id === reducer.state.stampId);
+  const currentStamp = reducer.state.stampId ? getStamp(reducer.state.stampId) : undefined;
 
-  const filteredStamps = stamps && searchStamps(stamps, keyword);
+  const filteredStamps = opened && stamps ? searchStamps(stamps, keyword) : undefined;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 外部から setStampId された時の処理
   useEffect(() => {
@@ -60,17 +60,17 @@ export const StampPicker: FC<StampPickerProps> = ({ reducer, textInputProps }) =
               if (e.relatedTarget?.classList.contains('stamp-picker-button')) return;
 
               setOpened(false);
-              const stamp = stamps?.find((s) => s.name === e.target.value);
-              if (stamp) {
-                setStampId(stamp.id);
+              const id = getStampId(e.target.value);
+              if (id) {
+                setStampId(id);
               } else {
                 setKeyword(currentStamp?.name ?? '');
               }
             }}
             onChange={(e) => {
               setKeyword(e.target.value);
-              const stamp = stamps?.find((s) => s.name === e.target.value);
-              if (stamp) setStampId(stamp.id);
+              const id = getStampId(e.target.value);
+              if (id) setStampId(id);
               if (e.target.value === '') setStampId(null);
             }}
             {...textInputProps}

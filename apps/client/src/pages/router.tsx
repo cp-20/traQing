@@ -1,48 +1,90 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
+import type { ComponentType } from 'react';
+import { createBrowserRouter, Outlet, RouterProvider } from 'react-router';
+import { preload } from 'swr';
 import { AppLayout } from '@/components/AppLayout';
-import { QueryMetricsPage } from '@/pages/admin/QueryMetricsPage';
-import { ChannelDetailPage } from '@/pages/channels/ChannelDetailPage';
-import { ChannelOverviewPage } from '@/pages/channels/ChannelOverviewPage';
-import { Dashboard } from '@/pages/dashboard';
-import { GroupDetailPage } from '@/pages/groups/GroupDetailPage';
-import { GroupOverviewPage } from '@/pages/groups/GroupOverviewPage';
-import { MessageOverviewPage } from '@/pages/messages/MessageOverviewPage';
+import { PageLoader } from '@/components/PageLoader';
+import { groupRankingQuery, tagRankingQuery } from '@/hooks/useServerData';
+import { queryMetricsLoader } from '@/pages/admin/queryMetrics';
 import { NotFoundPage } from '@/pages/not-found';
-import { PlaygroundPage } from '@/pages/playground/PlaygroundPage';
-import { StampDetailPage } from '@/pages/stamps/StampDetailPage';
-import { StampOverviewPage } from '@/pages/stamps/StampOverViewPage';
-import { SubscriptionSettingsPage } from '@/pages/subscriptions/SubscriptionSettingsPage';
-import { TagOverviewPage } from '@/pages/tags/TagOverviewPage';
-import { UserDetailPage } from '@/pages/users/UserDetailPage';
 import { UserGuard } from '@/pages/users/UserGuard';
-import { UserOverviewPage } from '@/pages/users/UserOverviewPage';
-import { YearlyRecapPage } from '@/pages/users/YearlyRecap';
 import { YourRecapPage } from '@/pages/your-recap';
 
-export const AppRouter = () => (
-  <BrowserRouter>
-    <AppLayout>
-      <Routes>
-        <Route index element={<Dashboard />} />
-        <Route path="/your-recap/:year" element={<YourRecapPage />} />
-        <Route path="/users" element={<UserOverviewPage />} />
-        <Route path="/users" element={<UserGuard />}>
-          <Route path=":username" element={<UserDetailPage />} />
-          <Route path=":username/recap/:year" element={<YearlyRecapPage />} />
-        </Route>
-        <Route path="/channels" element={<ChannelOverviewPage />} />
-        <Route path="/channels/*" element={<ChannelDetailPage />} />
-        <Route path="/stamps" element={<StampOverviewPage />} />
-        <Route path="/stamps/:stampName" element={<StampDetailPage />} />
-        <Route path="/messages" element={<MessageOverviewPage />} />
-        <Route path="/groups" element={<GroupOverviewPage />} />
-        <Route path="/groups/:groupName" element={<GroupDetailPage />} />
-        <Route path="/tags" element={<TagOverviewPage />} />
-        <Route path="/subscriptions" element={<SubscriptionSettingsPage />} />
-        <Route path="/playground" element={<PlaygroundPage />} />
-        <Route path="/admin/query-metrics" element={<QueryMetricsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </AppLayout>
-  </BrowserRouter>
-);
+const lazyPage =
+  <K extends string>(name: K, load: () => Promise<Record<K, ComponentType>>, prefetch?: () => Promise<unknown>) =>
+  async () => {
+    // 画面のJSと同時に取得する。失敗した場合も同じPromiseをSWR側で処理する。
+    prefetch?.().catch(() => undefined);
+    return { Component: (await load())[name] };
+  };
+
+const router = createBrowserRouter([
+  {
+    element: (
+      <AppLayout>
+        <Outlet />
+      </AppLayout>
+    ),
+    hydrateFallbackElement: (
+      <AppLayout>
+        <PageLoader />
+      </AppLayout>
+    ),
+    children: [
+      { index: true, lazy: lazyPage('Dashboard', () => import('@/pages/dashboard')) },
+      { path: '/your-recap/:year', Component: YourRecapPage },
+      { path: '/users', lazy: lazyPage('UserOverviewPage', () => import('@/pages/users/UserOverviewPage')) },
+      {
+        path: '/users',
+        Component: UserGuard,
+        children: [
+          { path: ':username', lazy: lazyPage('UserDetailPage', () => import('@/pages/users/UserDetailPage')) },
+          {
+            path: ':username/recap/:year',
+            lazy: lazyPage('YearlyRecapPage', () => import('@/pages/users/YearlyRecap')),
+          },
+        ],
+      },
+      {
+        path: '/channels',
+        lazy: lazyPage('ChannelOverviewPage', () => import('@/pages/channels/ChannelOverviewPage')),
+      },
+      { path: '/channels/*', lazy: lazyPage('ChannelDetailPage', () => import('@/pages/channels/ChannelDetailPage')) },
+      { path: '/stamps', lazy: lazyPage('StampOverviewPage', () => import('@/pages/stamps/StampOverViewPage')) },
+      { path: '/stamps/:stampName', lazy: lazyPage('StampDetailPage', () => import('@/pages/stamps/StampDetailPage')) },
+      {
+        path: '/messages',
+        lazy: lazyPage('MessageOverviewPage', () => import('@/pages/messages/MessageOverviewPage')),
+      },
+      {
+        path: '/groups',
+        lazy: lazyPage(
+          'GroupOverviewPage',
+          () => import('@/pages/groups/GroupOverviewPage'),
+          () => preload(...groupRankingQuery('group')),
+        ),
+      },
+      { path: '/groups/:groupName', lazy: lazyPage('GroupDetailPage', () => import('@/pages/groups/GroupDetailPage')) },
+      {
+        path: '/tags',
+        lazy: lazyPage(
+          'TagOverviewPage',
+          () => import('@/pages/tags/TagOverviewPage'),
+          () => preload(...tagRankingQuery('tag')),
+        ),
+      },
+      {
+        path: '/subscriptions',
+        lazy: lazyPage('SubscriptionSettingsPage', () => import('@/pages/subscriptions/SubscriptionSettingsPage')),
+      },
+      { path: '/playground', lazy: lazyPage('PlaygroundPage', () => import('@/pages/playground/PlaygroundPage')) },
+      {
+        path: '/admin/query-metrics',
+        loader: queryMetricsLoader,
+        lazy: lazyPage('QueryMetricsPage', () => import('@/pages/admin/QueryMetricsPage')),
+      },
+      { path: '*', Component: NotFoundPage },
+    ],
+  },
+]);
+
+export const AppRouter = () => <RouterProvider router={router} />;

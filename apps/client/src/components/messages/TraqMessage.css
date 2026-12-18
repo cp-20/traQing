@@ -77,6 +77,20 @@
   font-weight: 700;
 }
 
+.traq-message-card {
+  min-height: 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 35rem) {
+  .traq-message-card {
+    /* 投稿者・日時が2行になる幅では、リアクション1行分も含めて確保する。 */
+    min-height: 11.5rem;
+    padding: 0.75rem;
+  }
+}
+
 .traq-message-card,
 .traq-message-preview {
   border: 1px solid

@@ -46,17 +46,20 @@ export const useReceivedMessageStampsRanking = () => {
   );
 };
 
-export const useGroupRanking = (groupBy: 'user' | 'group') => {
-  return useSWR<{ group: string; count: number }[]>(`/api/group-ranking?groupBy=${groupBy}`, () =>
-    parseResponse(client['group-ranking'].$get({ query: { groupBy } })),
-  );
-};
+export const groupRankingQuery = (groupBy: 'user' | 'group') =>
+  [
+    `/api/group-ranking?groupBy=${groupBy}`,
+    () => parseResponse(client['group-ranking'].$get({ query: { groupBy } })),
+  ] as const;
 
-export const useTagRanking = (groupBy: 'user' | 'tag') => {
-  return useSWR<{ group: string; count: number }[]>(`/api/tag-ranking?groupBy=${groupBy}`, () =>
-    parseResponse(client['tag-ranking'].$get({ query: { groupBy } })),
-  );
-};
+export const tagRankingQuery = (groupBy: 'user' | 'tag') =>
+  [
+    `/api/tag-ranking?groupBy=${groupBy}`,
+    () => parseResponse(client['tag-ranking'].$get({ query: { groupBy } })),
+  ] as const;
+
+export const useGroupRanking = (groupBy: 'user' | 'group') => useSWR(...groupRankingQuery(groupBy));
+export const useTagRanking = (groupBy: 'user' | 'tag') => useSWR(...tagRankingQuery(groupBy));
 
 export const useSubscriptionRanking = (groupBy: 'user' | 'channel') => {
   return useSWR<{ group: string; count: number }[]>(`/api/subscription-ranking?groupBy=${groupBy}`, () =>
@@ -90,16 +93,16 @@ export const useChannelSubscribersData = (channelId: string) => {
   );
 };
 
-export const useChannelsData = () => {
-  return useImmutableSWR<Channel[]>('/api/channels', () => parseResponse(client.channels.$get()));
+export const useChannelsData = (enabled = true) => {
+  return useImmutableSWR<Channel[]>(enabled ? '/api/channels' : null, () => parseResponse(client.channels.$get()));
 };
 
 export const useGroupsData = () => {
   return useImmutableSWR<UserGroup[]>('/api/groups', () => parseResponse(client.groups.$get()));
 };
 
-export const useUsersData = () => {
-  return useImmutableSWR<User[]>('/api/users', () => parseResponse(client.users.$get()));
+export const useUsersData = (enabled = true) => {
+  return useImmutableSWR<User[]>(enabled ? '/api/users' : null, () => parseResponse(client.users.$get()));
 };
 
 export const useMeData = () => {

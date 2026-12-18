@@ -24,18 +24,17 @@ export const UserSelect: FC<Props> = ({ reducer, textInputProps }) => {
   const { setUserId } = reducer.actions;
   const [keyword, setKeyword] = useState<string>('');
   const [opened, setOpened] = useState(false);
-  const { users } = useUsers();
+  const { users, getUserFromId, getUserFromName } = useUsers(opened || userId !== null);
 
-  const currentUser = useMemo(() => users?.find((u) => u.id === userId), [users, userId]);
-  const filteredStamps = useMemo(() => users && searchUsers(users, keyword), [users, keyword]);
+  const currentUser = userId ? getUserFromId(userId) : undefined;
+  const filteredUsers = useMemo(
+    () => (opened && users ? searchUsers(users, keyword) : undefined),
+    [opened, users, keyword],
+  );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 外部から setUserId された時の処理
   useEffect(() => {
-    if (!currentUser) return;
-    if (currentUser.name !== keyword) {
-      setKeyword(currentUser.name);
-    }
-  }, [userId, currentUser]);
+    if (!opened) setKeyword(currentUser?.name ?? '');
+  }, [opened, currentUser]);
 
   return (
     <div>
@@ -55,15 +54,13 @@ export const UserSelect: FC<Props> = ({ reducer, textInputProps }) => {
             onBlur={(e) => {
               if (e.relatedTarget?.classList.contains('user-select-button')) return;
               setOpened(false);
-              const user = users?.find((s) => s.name === e.target.value);
-              if (!user) {
-                setKeyword(currentUser?.name ?? '');
-              }
+              const user = getUserFromName(e.target.value);
+              if (user) setUserId(user.id);
               if (e.target.value === '') setUserId(null);
             }}
             onChange={(e) => {
               setKeyword(e.target.value);
-              const user = users?.find((s) => s.name === e.target.value);
+              const user = getUserFromName(e.target.value);
               if (user) setUserId(user.id);
               if (e.target.value === '') setUserId(null);
             }}
@@ -72,9 +69,14 @@ export const UserSelect: FC<Props> = ({ reducer, textInputProps }) => {
         </Popover.Target>
         <Popover.Dropdown>
           <ScrollArea.Autosize type="scroll" mah={320} className="-my-3 -mx-4">
-            {filteredStamps?.length === 0 && <div className="text-gray-400">ユーザーが見つかりません</div>}
+            {!users && (
+              <div role="status" className="px-4 py-1">
+                読み込み中…
+              </div>
+            )}
+            {filteredUsers?.length === 0 && <div className="text-gray-400">ユーザーが見つかりません</div>}
             <div className="flex flex-col gap-2 w-full">
-              {filteredStamps?.slice(0, 100).map((u) => (
+              {filteredUsers?.slice(0, 100).map((u) => (
                 <button
                   type="button"
                   title={u.name}

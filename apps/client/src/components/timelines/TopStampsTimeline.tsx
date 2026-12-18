@@ -6,6 +6,7 @@ import { TimelineView } from '@/components/timelines/top-timeline';
 import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePicker';
 import { useMessageStamps } from '@/hooks/useMessageStamps';
 import { useStamps, useStampsByMultipleQueries } from '@/hooks/useStamps';
+import { cumulativeSeries } from '@/lib/timeline';
 
 type TopStampsTimelineProps = {
   range?: DateRange;
@@ -34,13 +35,13 @@ export const TopStampsTimeline: FC<TopStampsTimelineProps> = ({
         groupBy: 'stamp',
         orderBy: 'count',
         order: 'desc',
-        limit: limit ?? 10,
+        limit: limit ?? 20,
         ...(range && dateRangeToQuery(range)),
       }) satisfies StampsQuery,
     [range, channelId, gaveUserId, receivedUserId, limit],
   );
-  const { stamps: ranking } = useStamps(query);
-  const topStamps = useMemo(() => ranking?.slice(0, 10).map((s) => s.stamp) ?? [], [ranking]);
+  const { stamps: ranking, loading } = useStamps(query);
+  const topStamps = useMemo(() => ranking.slice(0, 10).map((s) => s.stamp), [ranking]);
   const queries = useMemo(
     () =>
       topStamps.map(
@@ -53,12 +54,17 @@ export const TopStampsTimeline: FC<TopStampsTimelineProps> = ({
       ),
     [topStamps, range, timelineQuery],
   );
-  const { stamps } = useStampsByMultipleQueries(queries);
-  const labels = [...new Set(stamps.flatMap((s) => s.map((m) => m[groupBy])))].sort((a, b) => a.localeCompare(b));
-  const datasets = stamps.map((stamp, i) => ({
-    label: getStamp(topStamps[i]) ? `:${getStamp(topStamps[i])?.name}:` : 'unknown',
-    data: labels.map((label) => stamp.filter((m) => m[groupBy] <= label).reduce((acc, cur) => acc + cur.count, 0)),
-  }));
+  const { stamps } = useStampsByMultipleQueries(loading ? [] : queries);
+  const { labels, values } = useMemo(() => cumulativeSeries(stamps, (row) => row[groupBy]), [stamps, groupBy]);
+  const datasets = useMemo(
+    () =>
+      values.map((data, i) => {
+        const id = topStamps[i];
+        const stamp = getStamp(id);
+        return { label: stamp ? `:${stamp.name}:` : 'unknown', data };
+      }),
+    [values, topStamps, getStamp],
+  );
 
   return <TimelineView labels={labels} datasets={datasets} />;
 };

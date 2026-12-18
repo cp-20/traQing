@@ -1,103 +1,88 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
-import { chromium } from 'playwright-core';
-import { benchmarkUserId, openLocalServer } from '../../server/scripts/recap/local';
-
-// ビルド済みの画面と集計APIを接続する。traQ・画像・フォントへの外部通信は発生させない。
-const server = await openLocalServer('recap_bench');
-const { sql } = server;
-const browser = await chromium.launch();
-const dist = join(import.meta.dir, '../dist');
-const me = { id: benchmarkUserId, name: 'recap', displayName: '振り返り' };
-const metadata: Record<string, unknown> = {
-  '/me': me,
-  '/users': [
-    me,
-    ...(await sql`select md5('user' || i)::uuid as id, 'user' || i as name, 'User' || i as "displayName"
-    from generate_series(0, 1199) i`),
-  ],
-  '/channels': await sql`select md5('channel' || i)::uuid as id, 'channel' || i as name, null as "parentId"
-    from generate_series(0, 159) i`,
-  '/message-stamps':
-    await sql`select md5('stamp' || i)::uuid as id, 'stamp' || i as name from generate_series(0, 499) i`,
-  '/groups': [],
-  '/subscriptions':
-    await sql`select md5('channel' || i)::uuid as "channelId", 1 as level from generate_series(0, 79) i`,
-};
-
-const open = async (width: number, dark: boolean, directory = dist) => {
-  const page = await browser.newPage({
-    viewport: { width, height: 900 },
-    colorScheme: dark ? 'dark' : 'light',
-    timezoneId: 'America/Los_Angeles',
-  });
-  const calls: string[] = [];
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('**/*', async (route) => {
-    const { hostname, pathname, search } = new URL(route.request().url());
-    if (hostname !== 'recap.test') return route.abort();
-    if (!pathname.startsWith('/api/')) {
-      const file = route.request().isNavigationRequest() ? 'index.html' : pathname;
-      return route.fulfill({ path: join(directory, file) });
-    }
-    const path = pathname.slice(4);
-    calls.push(path);
-    if (metadata[path]) return route.fulfill({ json: metadata[path] });
-    if (path.startsWith('/messages/')) {
-      return route.fulfill({
-        json: {
-          id: path.slice(10),
-          userId: me.id,
-          channelId: 'test',
-          content: '振り返りのテスト投稿',
-          createdAt: '2024-06-01T00:00:00Z',
-          stamps: [],
-        },
-      });
-    }
-    const response = await server.request(path + search);
-    if (!response.ok) errors.push(path);
-    return route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() });
-  });
-  const goto = (path: string) => page.goto(`http://recap.test${path}`);
-  return { page, goto, calls, errors };
-};
+import { browser, dist, open, server } from './browser';
 
 const checkPage = async (width: number, dark: boolean) => {
   const { page, goto, calls, errors } = await open(width, dark);
+  page.setDefaultTimeout(8000);
   const assertWidth = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(
+    '**/api/recap/comparison?*',
+    async (route) => {
+      await promise;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
   await goto('/your-recap/2024');
   await page.locator('.recap-calendar').waitFor();
   assert.equal(new URL(page.url()).pathname, '/users/recap/recap/2024');
   assert.equal(await page.locator('button.recap-cell').count(), 366);
   await page.locator('.recap-lists a[href^="/stamps/"]').first().waitFor();
-  assert.deepEqual(calls.toSorted(), ['/channels', '/me', '/message-stamps', '/recap', '/users']);
+  assert.equal(await page.getByText(/^前年比 [−+][\d.]+%/).count(), 4);
+  assert.equal(await page.getByText('前年と比較', { exact: true }).count(), 0);
+  const chartTop = () => page.locator('.recap-charts').evaluate((el) => el.getBoundingClientRect().top);
+  const top = await chartTop();
+  resolve();
+  await page.getByText('全体1位', { exact: true }).first().waitFor();
+  assert.equal(await page.getByText(/^全体[\d,]+位$/).count(), 4);
+  assert.equal(await chartTop(), top);
+  assert.deepEqual(calls.toSorted(), ['/channels', '/me', '/message-stamps', '/recap', '/recap/comparison']);
   await assertWidth();
 
-  await page.getByText('全体順位', { exact: true }).click();
-  await page.getByText('全体1位', { exact: true }).first().waitFor();
+  const calendar = page.locator('.recap-calendar');
+  assert.equal(await calendar.locator('[data-active="true"]').count(), 0);
+  const height = await page.locator('.recap-calendar-card').evaluate((el) => el.getBoundingClientRect().height);
+  assert.ok(height < (width === 1440 ? 220 : 330));
+  const levels = await page.locator('.recap-calendar-footer [data-level]').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const rgb = getComputedStyle(cell).backgroundColor.match(/\d+/g)?.map(Number);
+      if (!rgb) throw new Error('カレンダーの色を取得できません');
+      return (rgb[0] + rgb[1] + rgb[2]) / 3;
+    }),
+  );
+  assert.equal(new Set(levels).size, 5);
+  assert.ok(levels.every((level, i) => !i || (dark ? level > levels[i - 1] : level < levels[i - 1])));
+  assert.ok(dark ? levels[3] < 128 : levels[1] > 200);
+  if (process.env.TRACE_SHIFTS) {
+    await page.screenshot({ path: `/tmp/traqing-recap-${width}-${dark}.png` });
+    await page.locator('.recap-calendar-card').screenshot({ path: `/tmp/traqing-grid-${width}-${dark}.png` });
+  }
   await page.getByText('つけた反応', { exact: true }).click();
   await page.locator('.recap-bar').nth(1).click();
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('.recap-bar').nth(2).getAttribute('data-active'), 'true');
   const leapDay = page.locator('[data-day="59"]');
   assert.match((await leapDay.getAttribute('aria-label')) ?? '', /2月29日 \(木\)/);
+  await leapDay.hover();
+  const box = await leapDay.boundingBox();
+  assert.ok(box);
+  // 木曜と金曜の2pxの隙間でも2月29日の表示が残る。
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 1);
+  assert.equal(await calendar.locator('.recap-cell:hover').count(), 0);
+  assert.equal(await leapDay.getAttribute('data-active'), 'true');
+  assert.match(await page.locator('.recap-calendar-footer').innerText(), /2月29日/);
+  await page.mouse.move(0, 0);
+  assert.equal(await calendar.locator('[data-active="true"]').count(), 0);
   await leapDay.click();
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('[data-day="66"]').getAttribute('aria-pressed'), 'true');
+  await leapDay.hover();
+  await page.mouse.move(0, 0);
+  assert.equal(await page.locator('[data-day="66"]').getAttribute('data-active'), 'true');
+  assert.equal(await calendar.locator('button[tabindex="0"]').count(), 1);
   await page.getByText('平均比順', { exact: true }).click();
   await page.locator('.recap-lists').last().getByText(/倍$/).first().waitFor();
   assert.equal(calls.filter((p) => p === '/recap/comparison').length, 1);
 
   await page.locator('.recap-highlights').scrollIntoViewIfNeeded();
-  await page.locator('.traq-message-card').first().waitFor();
+  await page.locator('.traq-markdown').first().waitFor();
   await page.getByRole('combobox', { name: 'スタンプ名で絞り込む' }).fill('stamp399');
   await page.getByRole('option', { name: 'stamp399' }).click();
   await page.getByText(':stamp399: がついた投稿').waitFor();
   await page.getByRole('button', { name: 'すべて', exact: true }).click();
   await page.getByText('残り7件を見る').click();
-  await page.locator('.traq-message-card').nth(9).waitFor();
+  await page.locator('.traq-markdown').nth(9).waitFor();
   await assertWidth();
   await page.getByRole('link', { name: '2023年の振り返り' }).click();
   await page.getByRole('heading', { name: '2023年の振り返り' }).waitFor();
@@ -107,6 +92,10 @@ const checkPage = async (width: number, dark: boolean) => {
   await page.getByText('2022年の投稿やリアクションはありません。').waitFor();
 
   if (width === 360) {
+    await page.route('**/api/recap/comparison?*', (route) => route.fulfill({ status: 503 }), { times: 1 });
+    await goto('/your-recap/2024');
+    await page.getByText('再試行').click();
+    await page.getByText('全体1位', { exact: true }).first().waitFor();
     await page.route('**/api/recap?*', (route) => route.fulfill({ status: 503 }), { times: 1 });
     await goto('/your-recap/2024');
     await page.getByText('再試行').click();

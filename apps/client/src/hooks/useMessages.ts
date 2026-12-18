@@ -1,5 +1,5 @@
 import type { GetMessagesResult, MessagesQuery } from '@traq-ing/database';
-import { useEffect, useState } from 'react';
+import useSWR from 'swr';
 import { client } from '@/features/api';
 
 type Result<Q extends MessagesQuery> = Awaited<GetMessagesResult<Q>>;
@@ -17,48 +17,25 @@ export const fetchMessages = async <Q extends MessagesQuery>(query: Q) => {
   const res = await client.messages.$get({
     query: normalizeMessagesQuery(query),
   });
+  if (!res.ok) throw new Error(`messages ${res.status}`);
   return (await res.json()) as Result<Q>;
 };
 
-export const useMessages = <Q extends MessagesQuery>(query: Q) => {
-  const [messages, setMessages] = useState<Result<Q>>([]);
-  const [loading, setLoading] = useState(true);
+const empty: never[] = [];
 
-  useEffect(() => {
-    setLoading(true);
-    const request = async () => {
-      const data = await fetchMessages(query);
-      setMessages(data);
-      setLoading(false);
-    };
-
-    request();
-  }, [query]);
-
-  return { messages, loading };
+export const useMessages = <Q extends MessagesQuery>(query: Q, enabled = true) => {
+  const { data, isLoading } = useSWR(enabled ? ['messages', query] : null, () => fetchMessages(query), {
+    keepPreviousData: true,
+    revalidateOnFocus: false,
+  });
+  return { messages: data ?? empty, loading: isLoading };
 };
 
 export const useMessagesByMultipleQueries = <Q extends MessagesQuery>(queries: Q[]) => {
-  const [messages, setMessages] = useState<Result<Q>[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    const fetchMessages = async () => {
-      const res = await Promise.all(
-        queries.map((query) =>
-          client.messages.$get({
-            query: normalizeMessagesQuery(query),
-          }),
-        ),
-      );
-      const json = (await Promise.all(res.filter((r) => r.ok).map((r) => r.json()))) as Result<Q>[];
-      setMessages(json);
-      setLoading(false);
-    };
-
-    fetchMessages();
-  }, [queries]);
-
-  return { messages, loading };
+  const { data, isLoading } = useSWR(
+    queries.length ? ['messages/series', queries] : null,
+    () => Promise.all(queries.map((query) => fetchMessages(query).catch(() => empty))),
+    { revalidateOnFocus: false },
+  );
+  return { messages: data ?? empty, loading: isLoading };
 };

@@ -6,6 +6,7 @@ import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePick
 import { useChannels } from '@/hooks/useChannels';
 import { useMessages, useMessagesByMultipleQueries } from '@/hooks/useMessages';
 import { useUsers } from '@/hooks/useUsers';
+import { cumulativeSeries } from '@/lib/timeline';
 
 type TopMessagesTimelineProps = {
   range?: DateRange;
@@ -22,13 +23,13 @@ export const TopUserMessagesTimeline: FC<TopMessagesTimelineProps> = ({ range })
         groupBy: 'user',
         orderBy: 'target',
         order: 'desc',
-        limit: 10,
+        limit: 20,
         ...(range && dateRangeToQuery(range)),
       }) satisfies MessagesQuery,
     [range],
   );
-  const { messages: rankings } = useMessages(rankingQuery);
-  const topUsers = useMemo(() => rankings?.slice(0, 10).map((u) => u.user) ?? [], [rankings]);
+  const { messages: rankings, loading } = useMessages(rankingQuery);
+  const topUsers = useMemo(() => rankings.slice(0, 10).map((u) => u.user), [rankings]);
   const queries = useMemo(
     () =>
       topUsers.map(
@@ -41,12 +42,16 @@ export const TopUserMessagesTimeline: FC<TopMessagesTimelineProps> = ({ range })
       ),
     [topUsers, range, timelineQuery],
   );
-  const { messages } = useMessagesByMultipleQueries(queries);
-  const labels = [...new Set(messages.flatMap((m) => m.map((m) => m[groupBy])))].sort((a, b) => a.localeCompare(b));
-  const datasets = messages.map((message, i) => ({
-    label: `@${getUsername(topUsers[i])}`,
-    data: labels.map((l) => message.filter((m) => m[groupBy] <= l).reduce((acc, cur) => acc + cur.count, 0)),
-  }));
+  const { messages } = useMessagesByMultipleQueries(loading ? [] : queries);
+  const { labels, values } = useMemo(() => cumulativeSeries(messages, (row) => row[groupBy]), [messages, groupBy]);
+  const datasets = useMemo(
+    () =>
+      values.map((data, i) => {
+        const id = topUsers[i];
+        return { label: `@${getUsername(id)}`, data };
+      }),
+    [values, topUsers, getUsername],
+  );
 
   return <TimelineView labels={labels} datasets={datasets} />;
 };
@@ -62,13 +67,13 @@ export const TopChannelMessagesTimeline: FC<TopMessagesTimelineProps> = ({ range
         groupBy: 'channel',
         orderBy: 'target',
         order: 'desc',
-        limit: 10,
+        limit: 20,
         ...(range && dateRangeToQuery(range)),
       }) satisfies MessagesQuery,
     [range],
   );
-  const { messages: rankings } = useMessages(rankingQuery);
-  const topChannels = useMemo(() => rankings?.slice(0, 10).map((c) => c.channel) ?? [], [rankings]);
+  const { messages: rankings, loading } = useMessages(rankingQuery);
+  const topChannels = useMemo(() => rankings.slice(0, 10).map((c) => c.channel), [rankings]);
   const queries = useMemo(
     () =>
       topChannels.map(
@@ -81,12 +86,16 @@ export const TopChannelMessagesTimeline: FC<TopMessagesTimelineProps> = ({ range
       ),
     [topChannels, range, timelineQuery],
   );
-  const { messages } = useMessagesByMultipleQueries(queries);
-  const labels = [...new Set(messages.flatMap((m) => m.map((m) => m[groupBy])))].sort((a, b) => a.localeCompare(b));
-  const datasets = messages.map((message, i) => ({
-    label: `#${getChannelName(topChannels[i])}`,
-    data: labels.map((l) => message.filter((m) => m[groupBy] <= l).reduce((acc, cur) => acc + cur.count, 0)),
-  }));
+  const { messages } = useMessagesByMultipleQueries(loading ? [] : queries);
+  const { labels, values } = useMemo(() => cumulativeSeries(messages, (row) => row[groupBy]), [messages, groupBy]);
+  const datasets = useMemo(
+    () =>
+      values.map((data, i) => {
+        const id = topChannels[i];
+        return { label: `#${getChannelName(id)}`, data };
+      }),
+    [values, topChannels, getChannelName],
+  );
 
   return <TimelineView labels={labels} datasets={datasets} />;
 };

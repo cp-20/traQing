@@ -3,7 +3,8 @@ import clsx from 'clsx';
 import type { FC, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ChannelIcon } from '@/components/icons/ChannelIcon';
-import { TraqMessage } from '@/components/messages/TraqMessage';
+import { MessageProvider } from '@/components/messages/MessageProvider';
+import { DeferredMessage } from '@/components/messages/TraqMessage';
 import { StampImage } from '@/components/StampImage';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useChannels } from '@/hooks/useChannels';
@@ -47,7 +48,7 @@ export const PlaygroundResult = <Row extends RowType>({ result }: Props<Row>) =>
     return <div>データがありません</div>;
   }
 
-  return (
+  const table = (
     <div className="traqing-table-wrap">
       <table className="traqing-table border-collapse w-full table-fixed">
         <thead>
@@ -85,6 +86,7 @@ export const PlaygroundResult = <Row extends RowType>({ result }: Props<Row>) =>
       </table>
     </div>
   );
+  return result[0].message ? <MessageProvider>{table}</MessageProvider> : table;
 };
 
 const ChannelName: FC<{ channelId: string }> = ({ channelId }) => {
@@ -158,7 +160,7 @@ const convertColumn = (column: ColumnType, value: string | number): ReactNode =>
     return <StampName stampId={value as string} />;
   }
   if (column === 'message') {
-    return <TraqMessage messageId={value as string} />;
+    return <DeferredMessage key={value} messageId={value as string} />;
   }
 
   return value;

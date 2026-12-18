@@ -1,17 +1,10 @@
-import { SegmentedControl, Skeleton } from '@mantine/core';
-import {
-  IconArrowDownRight,
-  IconArrowUpRight,
-  IconHeart,
-  IconMessage,
-  IconMoodPlus,
-  IconTextSize,
-} from '@tabler/icons-react';
-import { type FC, useState } from 'react';
+import { Skeleton } from '@mantine/core';
+import { IconHeart, IconMessage, IconMoodPlus, IconTextSize } from '@tabler/icons-react';
+import type { FC } from 'react';
 import { Card } from '@/components/Card';
 import { RankingIcon } from '@/components/RankingIcon';
 import { type Recap, useRecapComparison } from '@/hooks/useRecap';
-import { formatCount, yearInJapan } from './activity';
+import { formatCount, formatYearChange, yearInJapan } from './activity';
 import { type CommonRecapComponentProps, Retry } from './common';
 
 const metrics = [
@@ -21,35 +14,8 @@ const metrics = [
   { field: 'received', label: 'もらったリアクション', unit: '件', Icon: IconHeart },
 ] as const;
 
-const Previous: FC<{ year: number; current: number; previous: number; unit: string }> = ({
-  year,
-  current,
-  previous,
-  unit,
-}) => {
-  const diff = current - previous;
-  if (year >= yearInJapan() || !previous) {
-    return (
-      <span>
-        {year - 1}年通年 {formatCount(previous)}
-        {unit}
-      </span>
-    );
-  }
-  if (diff === 0) return <span>前年と同じ</span>;
-  const Arrow = diff > 0 ? IconArrowUpRight : IconArrowDownRight;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Arrow size={16} aria-hidden className="hidden sm:block" />
-      前年差 {diff > 0 ? '+' : '−'}
-      {formatCount(Math.abs(diff))}
-      {unit}
-    </span>
-  );
-};
-
 const Rank: FC<{ value: number | null | undefined }> = ({ value }) => {
-  if (value === undefined) return <Skeleton height={16} width={72} />;
+  if (value === undefined) return <Skeleton height={14} width={68} />;
   if (value === null) return <span>順位なし</span>;
   return (
     <span className="inline-flex items-center gap-1">
@@ -59,25 +25,16 @@ const Rank: FC<{ value: number | null | undefined }> = ({ value }) => {
   );
 };
 
-export const RecapStats: FC<CommonRecapComponentProps & { data: Recap }> = ({ data, userId, year }) => {
-  const [mode, setMode] = useState('previous');
-  const comparison = useRecapComparison({ userId, year }, mode === 'rank');
+export const RecapStats: FC<CommonRecapComponentProps & { data?: Recap }> = ({ data, userId, year }) => {
+  const comparison = useRecapComparison({ userId, year }, true);
+  const failed = comparison.error && !comparison.data;
   return (
     <Card>
       <div className="recap-heading">
         <h2>年間の記録</h2>
-        <SegmentedControl
-          aria-label="年間の記録の比較対象"
-          size="xs"
-          value={mode}
-          onChange={setMode}
-          data={[
-            { value: 'previous', label: '前年と比較' },
-            { value: 'rank', label: '全体順位' },
-          ]}
-        />
+        {year === yearInJapan() && <span className="recap-muted text-xs">年初から現在までを前年通年と比較</span>}
       </div>
-      <dl className="recap-metrics">
+      <dl className="recap-metrics" aria-busy={!data || comparison.isLoading}>
         {metrics.map(({ field, label, unit, Icon }) => (
           <div key={field} className="min-w-0">
             <dt className="flex items-center gap-1.5 text-sm font-medium">
@@ -85,20 +42,27 @@ export const RecapStats: FC<CommonRecapComponentProps & { data: Recap }> = ({ da
               {label}
             </dt>
             <dd className="recap-total">
-              <strong>{formatCount(data.current[field])}</strong>
-              <span className="text-sm">{unit}</span>
-            </dd>
-            <dd className="recap-muted text-sm">
-              {mode === 'previous' ? (
-                <Previous year={year} current={data.current[field]} previous={data.previous[field]} unit={unit} />
-              ) : comparison.error ? null : (
-                <Rank value={comparison.data?.ranks[field]} />
+              {data ? (
+                <>
+                  <strong>{formatCount(data.current[field])}</strong>
+                  <span className="text-sm">{unit}</span>
+                </>
+              ) : (
+                <Skeleton height="0.95em" width="55%" />
               )}
+            </dd>
+            <dd className="recap-comparison recap-muted text-sm">
+              {data ? (
+                <span>{formatYearChange(data.current[field], data.previous[field])}</span>
+              ) : (
+                <Skeleton height={14} width={80} />
+              )}
+              {failed ? <span>順位取得失敗</span> : <Rank value={comparison.data?.ranks[field]} />}
             </dd>
           </div>
         ))}
       </dl>
-      {comparison.error && <Retry onRetry={() => comparison.mutate()} />}
+      {failed && <Retry onRetry={() => comparison.mutate()} />}
     </Card>
   );
 };

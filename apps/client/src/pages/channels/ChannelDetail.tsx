@@ -2,7 +2,7 @@ import { Badge, Group, Title } from '@mantine/core';
 import type { FC } from 'react';
 import { Card } from '@/components/Card';
 import { Container, ContainerTitle } from '@/components/containers/Container';
-import { ChannelActionHours } from '@/components/hours/ChannelActionHours';
+import { ChannelActionHours, ChannelActionTimeline } from '@/components/DeferredChart';
 import { ChannelIcon } from '@/components/icons/ChannelIcon';
 import { TopReactedMessages } from '@/components/messages/TopReactedMessages';
 import { StampRanking } from '@/components/rankings/StampRanking';
@@ -12,7 +12,6 @@ import {
   ChannelStampCountStat,
   ChannelSubscribersCountStat,
 } from '@/components/stats/ChannelStats';
-import { ChannelActionTimeline } from '@/components/timelines/ChannelActionTimeline';
 import { useDateRangePicker } from '@/composables/useDateRangePicker';
 import { StampPicker, useStampPicker } from '@/composables/useStampPicker';
 import { useChannels } from '@/hooks/useChannels';
@@ -35,8 +34,8 @@ export const ChannelDetail: FC<Props> = ({ channelId }) => {
         <ChannelIcon className="size-10 -mr-1" />
         <div className="text-2xl font-semibold pb-1">{channelName}</div>
       </ContainerTitle>
-      <div className="grid grid-cols-2 sm:gap-8 gap-4 max-lg:grid-cols-1">
-        <div className="flex flex-col sm:gap-8 gap-4 @container">
+      <div className="grid grid-cols-2 sm:gap-8 gap-4 max-lg:grid-cols-1 max-lg:ranking-stack">
+        <div className="ranking-stack flex flex-col sm:gap-8 gap-4 @container">
           <div className="grid grid-cols-3 gap-4 auto-rows-min max-xs:grid-cols-1">
             <ChannelMessageCountStat channelId={channelId} />
             <ChannelStampCountStat channelId={channelId} />
@@ -64,11 +63,11 @@ export const ChannelDetail: FC<Props> = ({ channelId }) => {
             </Group>
             <div className="space-y-2">
               <StampPicker reducer={stampPicker} />
-              <TopReactedMessages range={range.value} stampId={stampPicker.stampId} channelId={channelId} />
+              <TopReactedMessages defer range={range.value} stampId={stampPicker.stampId} channelId={channelId} />
             </div>
           </Card>
         </div>
-        <div className="flex flex-col sm:gap-8 gap-4">
+        <div className="ranking-stack flex flex-col sm:gap-8 gap-4">
           <Card>
             <Group justify="space-between" mb="md">
               <Title order={2} size="h5">

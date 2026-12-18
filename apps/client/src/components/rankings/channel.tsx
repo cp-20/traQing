@@ -2,6 +2,7 @@ import { ActionIcon, Skeleton } from '@mantine/core';
 import type { MessagesQuery } from '@traq-ing/database';
 import { type FC, useCallback, useMemo } from 'react';
 import { ChannelIcon } from '@/components/icons/ChannelIcon';
+import { useNearViewport } from '@/components/NearViewport';
 import { NotificationIcon } from '@/components/NotificationIcon';
 import {
   RankingItem,
@@ -47,6 +48,7 @@ export type ChannelRankingItemWithUsersProps = {
   value: number;
   rate?: number;
   onlyTop?: boolean;
+  pending?: boolean;
 };
 
 export const ChannelRankingItemWithUsers: FC<ChannelRankingItemWithUsersProps> = ({
@@ -56,7 +58,9 @@ export const ChannelRankingItemWithUsers: FC<ChannelRankingItemWithUsersProps> =
   value,
   rate,
   onlyTop,
+  pending,
 }) => {
+  const { ref, visible } = useNearViewport<HTMLSpanElement>();
   const { getUserFromId, users } = useUsers();
   const { getChannelName } = useChannels();
   const query = useMemo(
@@ -71,13 +75,14 @@ export const ChannelRankingItemWithUsers: FC<ChannelRankingItemWithUsersProps> =
       }) satisfies MessagesQuery,
     [channelId, range, onlyTop],
   );
-  const { messages, loading } = useMessages(query);
+  // 期間変更中に旧ランキングのチャンネルへ新期間のリクエストを送らない。
+  const { messages, loading } = useMessages(query, visible && !pending);
   const firstUser = messages.length > 0 ? getUserFromId(messages[0]?.user) : undefined;
 
   const icon = firstUser ? (
     <UserAvatar user={firstUser} size={24} />
-  ) : loading || users === undefined ? (
-    <Skeleton circle height={24} />
+  ) : !visible || loading || users === undefined ? (
+    <Skeleton circle w={24} height={24} />
   ) : (
     <div className="size-6" />
   );
@@ -86,14 +91,17 @@ export const ChannelRankingItemWithUsers: FC<ChannelRankingItemWithUsersProps> =
     <RankingItemWithLink to={`/channels/${getChannelName(channelId)}`}>
       {rate && <RankingItemBar rate={rate} />}
       <RankingItemRank rank={rank} />
-      <span className="flex-none">{icon}</span>
+      <span ref={ref} className="flex-none">
+        {icon}
+      </span>
       <div className="flex min-w-0 flex-1 @2xl:flex-row flex-col @2xl:items-center @2xl:gap-2 gap-1 justify-between">
         <div className="min-w-0 truncate font-semibold">
           {getChannelName(channelId) ? `#${getChannelName(channelId)}` : <Skeleton h={16} />}
         </div>
         {!onlyTop && (
-          <div className="flex flex-none items-center -space-x-1">
-            {(messages.length === 0 || users === undefined) &&
+          <div className="flex flex-none min-h-5 items-center -space-x-1">
+            {(!visible || loading || users === undefined) &&
+              messages.length === 0 &&
               new Array(10).fill(0).map((_, i) => (
                 <div key={i} style={{ zIndex: 10 - i }}>
                   <Skeleton circle w={20} height={20} className="border-2 border-white dark:border-[#242424]" />

@@ -5,13 +5,27 @@ import { Link } from 'react-router';
 export type RankingItemSkeletonProps = {
   rank: number;
   showIcon?: boolean;
+  variant?: 'user' | 'members' | 'subscription';
 };
 
-export const RankingItemSkeleton: FC<RankingItemSkeletonProps> = ({ rank, showIcon = true }) => (
-  <div className="traqing-ranking-row flex min-w-0 items-center gap-3 px-2 py-2">
+export const RankingItemSkeleton: FC<RankingItemSkeletonProps> = ({ rank, showIcon = true, variant }) => (
+  <div className="traqing-ranking-row @container flex min-w-0 items-center gap-3 px-2 py-2">
     <RankingItemRank rank={rank} />
+    {variant === 'subscription' && <Skeleton circle w={28} height={28} />}
     {showIcon && <Skeleton circle w={24} height={24} />}
-    <Skeleton h={16} className="min-w-0 flex-1" />
+    <div className="flex min-w-0 flex-1 flex-col justify-center gap-2">
+      <Skeleton h={16} />
+      {variant === 'user' && (
+        <div className="h-5 @lg:hidden">
+          <Skeleton h={14} w="60%" />
+        </div>
+      )}
+      {variant === 'members' && (
+        <div className="h-6 @2xl:hidden">
+          <Skeleton h={20} w="70%" />
+        </div>
+      )}
+    </div>
     <Skeleton h={8} w={48} radius="xl" />
   </div>
 );
