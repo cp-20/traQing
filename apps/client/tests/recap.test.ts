@@ -3,17 +3,17 @@ import { formatYearChange, getActivity, parseYear, yearInJapan } from '../src/co
 
 describe('年間の記録の前年比', () => {
   test('前年を分母に増減の向きと割合を表示する', () => {
-    expect(formatYearChange(5, 4)).toBe('前年比 +25%');
-    expect(formatYearChange(2, 3)).toBe('前年比 −33.3%');
-    expect(formatYearChange(0, 10)).toBe('前年比 −100%');
-    expect(formatYearChange(12, 12)).toBe('前年比 0%');
+    expect(formatYearChange(5, 4)).toBe('+25%');
+    expect(formatYearChange(2, 3)).toBe('−33.3%');
+    expect(formatYearChange(0, 10)).toBe('−100%');
+    expect(formatYearChange(12, 12)).toBe('0%');
   });
 
   test('丸めて0%になる差も区別し、前年がゼロなら割合を出さない', () => {
-    expect(formatYearChange(10001, 10000)).toBe('前年比 +0.01%');
-    expect(formatYearChange(9999, 10000)).toBe('前年比 −0.01%');
-    expect(formatYearChange(100, 0)).toBe('前年実績なし');
-    expect(formatYearChange(0, 0)).toBe('前年実績なし');
+    expect(formatYearChange(10001, 10000)).toBe('+0.01%');
+    expect(formatYearChange(9999, 10000)).toBe('−0.01%');
+    expect(formatYearChange(100, 0)).toBeNull();
+    expect(formatYearChange(0, 0)).toBeNull();
   });
 });
 

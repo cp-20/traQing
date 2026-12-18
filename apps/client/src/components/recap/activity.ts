@@ -7,11 +7,11 @@ export const formatCount = (value: number) => numberFormat.format(value);
 const percent = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 1 });
 const smallPercent = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumSignificantDigits: 1 });
 export const formatYearChange = (current: number, previous: number) => {
-  if (!previous) return '前年実績なし';
+  if (!previous) return null;
   const rate = (current - previous) / previous;
-  if (!rate) return '前年比 0%';
+  if (!rate) return '0%';
   const value = (Math.abs(rate) < 0.001 ? smallPercent : percent).format(Math.abs(rate));
-  return `前年比 ${rate > 0 ? '+' : '−'}${value}`;
+  return `${rate > 0 ? '+' : '−'}${value}`;
 };
 
 // APIの日別配列の先頭は日本時間の1月1日。端末のタイムゾーンや夏時間に影響されないよう暦の計算はUTCで行う。

@@ -1,5 +1,5 @@
 import { Button, Group, Paper, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core';
-import { IconArrowDownRight, IconArrowRight, IconArrowUpRight, IconMinus } from '@tabler/icons-react';
+import { IconMinus } from '@tabler/icons-react';
 import type { ComponentProps, FC, ReactNode } from 'react';
 import { lazy, useMemo } from 'react';
 import { Link } from 'react-router';
@@ -11,6 +11,7 @@ import { MessagesChannelRanking } from '@/components/rankings/ChannelRanking';
 import { StampRanking } from '@/components/rankings/StampRanking';
 import { MessagesUserRanking } from '@/components/rankings/UserRanking';
 import { Stat, StatSkeleton } from '@/components/stats';
+import { getTrendStyle } from '@/components/stats/trend';
 import { UserStats } from '@/components/stats/UserStats';
 import { UserAvatar } from '@/components/UserAvatar';
 import { type DateRange, dateRangeToQuery, useDateRangePicker } from '@/composables/useDateRangePicker';
@@ -305,20 +306,17 @@ const getTrend = (value: number, previousValue?: number) => {
   }
 
   const diff = value - previousValue;
-  const color = diff > 0 ? 'green' : diff < 0 ? 'red' : 'gray';
-  const Icon = diff > 0 ? IconArrowUpRight : diff < 0 ? IconArrowDownRight : IconArrowRight;
+  const style = getTrendStyle(diff);
   if (previousValue === 0) {
     return {
-      color,
-      Icon,
+      ...style,
       label: diff === 0 ? '0.0%' : `${diff > 0 ? '+' : ''}${diff.toLocaleString()}`,
     };
   }
 
   const rate = (diff / previousValue) * 100;
   return {
-    color,
-    Icon,
+    ...style,
     label: `${rate > 0 ? '+' : ''}${rate.toFixed(1)}%`,
   };
 };
