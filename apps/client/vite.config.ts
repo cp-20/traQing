@@ -1,7 +1,12 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+
+// DockerのBunでもViteの設定を読み込めるよう、Node.js固有の解決フックを経由しない。
+const highlightLib = dirname(createRequire(import.meta.url).resolve('highlight.js/lib/core'));
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -66,7 +71,7 @@ export default defineConfig({
     alias: {
       '@tabler/icons-react': '@tabler/icons-react/dist/esm/icons/index.mjs',
       // commonと同じ定義を参照し、ESM版との二重取り込みを防ぐ。
-      '@highlight-languages': fileURLToPath(new URL('../lib/languages', import.meta.resolve('highlight.js/lib/core'))),
+      '@highlight-languages': join(highlightLib, 'languages'),
     },
   },
 });
