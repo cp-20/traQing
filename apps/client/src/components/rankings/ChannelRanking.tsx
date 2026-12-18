@@ -1,9 +1,10 @@
 import { Button } from '@mantine/core';
+import { useDidUpdate } from '@mantine/hooks';
 import { IconChevronDown } from '@tabler/icons-react';
 import type { MessagesQuery, StampsQuery } from '@traq-ing/database';
 import clsx from 'clsx';
 import type { FC } from 'react';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { RankingItemSkeleton } from '@/components/rankings';
 import { ChannelRankingItemWithSubscription, ChannelRankingItemWithUsers } from '@/components/rankings/channel';
 import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePicker';
@@ -102,7 +103,7 @@ export const MessagesChannelRankingWithSubscription: FC<MessagesChannelRankingPr
     [range, userId],
   );
   const { messages, loading } = useMessages(query);
-  useEffect(() => {
+  useDidUpdate(() => {
     setVisibleLimit(initialLimit);
   }, [initialLimit, range, userId, subscriptionFilter]);
 
@@ -125,8 +126,7 @@ export const MessagesChannelRankingWithSubscription: FC<MessagesChannelRankingPr
     () =>
       Iterator.from(messages.values())
         .filter(
-          (message) =>
-            subscriptionFilter === undefined || getSubscriptionLevel(message.channel) === subscriptionFilter,
+          (message) => subscriptionFilter === undefined || getSubscriptionLevel(message.channel) === subscriptionFilter,
         )
         .reduce((total, message) => total + message.count, 0),
     [messages, getSubscriptionLevel, subscriptionFilter],
