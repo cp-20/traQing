@@ -1,149 +1,104 @@
-import type { MessagesQuery, StampsQuery } from '@traq-ing/database';
-import { type FC, useMemo } from 'react';
-import { AnimatedStat } from '@/components/animated-stats';
+import { SegmentedControl, Skeleton } from '@mantine/core';
+import {
+  IconArrowDownRight,
+  IconArrowUpRight,
+  IconHeart,
+  IconMessage,
+  IconMoodPlus,
+  IconTextSize,
+} from '@tabler/icons-react';
+import { type FC, useState } from 'react';
+import { Card } from '@/components/Card';
 import { RankingIcon } from '@/components/RankingIcon';
-import { yearToQuery } from '@/components/recap/common';
-import { StatSkeleton } from '@/components/stats';
-import { useMessages } from '@/hooks/useMessages';
-import { useStamps } from '@/hooks/useStamps';
+import { type Recap, useRecapComparison } from '@/hooks/useRecap';
+import { formatCount, yearInJapan } from './activity';
+import { type CommonRecapComponentProps, Retry } from './common';
 
-const RankAnnotation: FC<{ rank: number }> = ({ rank }) => {
-  if (rank === 0) return <span>未ランクイン</span>;
+const metrics = [
+  { field: 'messages', label: '投稿数', unit: '件', Icon: IconMessage },
+  { field: 'characters', label: '投稿した文字数', unit: '文字', Icon: IconTextSize },
+  { field: 'given', label: 'つけたリアクション', unit: '件', Icon: IconMoodPlus },
+  { field: 'received', label: 'もらったリアクション', unit: '件', Icon: IconHeart },
+] as const;
 
-  if (1 <= rank && rank <= 3) {
+const Previous: FC<{ year: number; current: number; previous: number; unit: string }> = ({
+  year,
+  current,
+  previous,
+  unit,
+}) => {
+  const diff = current - previous;
+  if (year >= yearInJapan() || !previous) {
     return (
-      <span className="inline-flex items-center gap-1 font-semibold">
-        <RankingIcon rank={rank} />
-        <span>{rank}位</span>
+      <span>
+        {year - 1}年通年 {formatCount(previous)}
+        {unit}
       </span>
     );
   }
-
-  if (rank <= 10) return <span className="font-semibold">トップ10</span>;
-  if (rank <= 30) return <span className="font-semibold">トップ30</span>;
-  if (rank <= 50) return <span className="font-semibold">トップ50</span>;
-  if (rank <= 100) return <span className="font-semibold">トップ100</span>;
-};
-
-export const TotalMessages: FC<{ userId: string; year: number }> = ({ userId, year }) => {
-  const query = useMemo(
-    () =>
-      ({
-        ...yearToQuery(year),
-        target: 'count',
-        groupBy: 'user',
-        orderBy: 'target',
-        order: 'desc',
-      }) satisfies MessagesQuery,
-    [year],
-  );
-  const { messages, loading } = useMessages(query);
-
-  const userMessagesCount = messages.find((m) => m.user === userId);
-  const rank = messages.findIndex((m) => m.user === userId) + 1;
-
-  if (loading) {
-    return <StatSkeleton label="総メッセージ数" />;
-  }
-
+  if (diff === 0) return <span>前年と同じ</span>;
+  const Arrow = diff > 0 ? IconArrowUpRight : IconArrowDownRight;
   return (
-    <AnimatedStat
-      label="総メッセージ数"
-      value={userMessagesCount?.count ?? 0}
-      annotation={<RankAnnotation rank={rank} />}
-      start={0}
-    />
+    <span className="inline-flex items-center gap-1">
+      <Arrow size={16} aria-hidden className="hidden sm:block" />
+      前年差 {diff > 0 ? '+' : '−'}
+      {formatCount(Math.abs(diff))}
+      {unit}
+    </span>
   );
 };
 
-export const TotalMessagesLength: FC<{ userId: string; year: number }> = ({ userId, year }) => {
-  const query = useMemo(
-    () =>
-      ({
-        ...yearToQuery(year),
-        groupBy: 'user',
-        target: 'contentSum',
-        orderBy: 'target',
-        order: 'desc',
-      }) satisfies MessagesQuery,
-    [year],
-  );
-  const { messages, loading } = useMessages(query);
-
-  const userMessagesLength = messages.find((m) => m.user === userId);
-  const rank = messages.findIndex((m) => m.user === userId) + 1;
-
-  if (loading) {
-    return <StatSkeleton label="総メッセージ長" />;
-  }
-
+const Rank: FC<{ value: number | null | undefined }> = ({ value }) => {
+  if (value === undefined) return <Skeleton height={16} width={72} />;
+  if (value === null) return <span>順位なし</span>;
   return (
-    <AnimatedStat
-      label="総メッセージ長"
-      value={userMessagesLength?.contentSum ?? 0}
-      unit="文字"
-      annotation={<RankAnnotation rank={rank} />}
-      start={0}
-    />
+    <span className="inline-flex items-center gap-1">
+      {value <= 3 && <RankingIcon rank={value} size={16} />}
+      全体{formatCount(value)}位
+    </span>
   );
 };
 
-export const TotalReactionsGave: FC<{ userId: string; year: number }> = ({ userId, year }) => {
-  const query = useMemo(
-    () =>
-      ({
-        ...yearToQuery(year),
-        groupBy: 'user',
-        orderBy: 'count',
-        order: 'desc',
-      }) satisfies StampsQuery,
-    [year],
-  );
-  const { stamps, loading } = useStamps(query);
-
-  const userReactionsGave = stamps.find((s) => s.user === userId);
-  const rank = stamps.findIndex((s) => s.user === userId) + 1;
-
-  if (loading) {
-    return <StatSkeleton label="つけた総リアクション数" />;
-  }
-
+export const RecapStats: FC<CommonRecapComponentProps & { data: Recap }> = ({ data, userId, year }) => {
+  const [mode, setMode] = useState('previous');
+  const comparison = useRecapComparison({ userId, year }, mode === 'rank');
   return (
-    <AnimatedStat
-      label="つけた総リアクション数"
-      value={userReactionsGave?.count ?? 0}
-      annotation={<RankAnnotation rank={rank} />}
-      start={0}
-    />
-  );
-};
-
-export const TotalReactionsReceived: FC<{ userId: string; year: number }> = ({ userId, year }) => {
-  const query = useMemo(
-    () =>
-      ({
-        ...yearToQuery(year),
-        groupBy: 'messageUser',
-        orderBy: 'count',
-        order: 'desc',
-      }) satisfies StampsQuery,
-    [year],
-  );
-  const { stamps, loading } = useStamps(query);
-
-  const userReactionsReceived = stamps.find((s) => s.messageUser === userId);
-  const rank = stamps.findIndex((s) => s.messageUser === userId) + 1;
-
-  if (loading) {
-    return <StatSkeleton label="もらった総リアクション数" />;
-  }
-
-  return (
-    <AnimatedStat
-      label="もらった総リアクション数"
-      value={userReactionsReceived?.count ?? 0}
-      annotation={<RankAnnotation rank={rank} />}
-      start={0}
-    />
+    <Card>
+      <div className="recap-heading">
+        <h2>年間の記録</h2>
+        <SegmentedControl
+          aria-label="年間の記録の比較対象"
+          size="xs"
+          value={mode}
+          onChange={setMode}
+          data={[
+            { value: 'previous', label: '前年と比較' },
+            { value: 'rank', label: '全体順位' },
+          ]}
+        />
+      </div>
+      <dl className="recap-metrics">
+        {metrics.map(({ field, label, unit, Icon }) => (
+          <div key={field} className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-sm font-medium">
+              <Icon size={18} className="recap-accent shrink-0" aria-hidden />
+              {label}
+            </dt>
+            <dd className="recap-total">
+              <strong>{formatCount(data.current[field])}</strong>
+              <span className="text-sm">{unit}</span>
+            </dd>
+            <dd className="recap-muted text-sm">
+              {mode === 'previous' ? (
+                <Previous year={year} current={data.current[field]} previous={data.previous[field]} unit={unit} />
+              ) : comparison.error ? null : (
+                <Rank value={comparison.data?.ranks[field]} />
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {comparison.error && <Retry onRetry={() => comparison.mutate()} />}
+    </Card>
   );
 };

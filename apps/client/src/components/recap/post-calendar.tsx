@@ -1,110 +1,91 @@
-import { Skeleton, Tooltip } from '@mantine/core';
-import type { MessagesQuery } from '@traq-ing/database';
-import clsx from 'clsx';
-import { type FC, useCallback, useMemo } from 'react';
-import { type CommonRecapComponentProps, yearToQuery } from '@/components/recap/common';
-import { msInDay } from '@/composables/useDateRangePicker';
-import { useMessages } from '@/hooks/useMessages';
+import { type FC, type KeyboardEvent, useRef, useState } from 'react';
+import { Card } from '@/components/Card';
+import { type Activity, formatCount } from './activity';
 
-const formatDate = (date: Date) => {
-  return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
-};
+const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
 
-export const PostCalendar: FC<CommonRecapComponentProps> = ({ userId, year }) => {
-  const query = useMemo(
-    () =>
-      ({
-        ...yearToQuery(year),
-        userId,
-        target: 'count',
-        groupBy: 'day',
-        orderBy: 'date',
-        order: 'asc',
-      }) satisfies MessagesQuery,
-    [year, userId],
-  );
-  const { messages, loading } = useMessages(query);
+export const PostCalendar: FC<{ activity: Activity }> = ({ activity }) => {
+  const { days, activeDays, longestStreak, peak } = activity;
+  const grid = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState(peak);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const active = days[hovered ?? selected];
 
-  const initialDate = new Date(`${year}-01-01T00:00:00+09:00`);
-  const endDate = new Date(`${year + 1}-01-01T00:00:00+09:00`);
-  const offset = initialDate.getDay();
-  const dateToWeek = useCallback(
-    (date: Date) => Math.floor(((date.getTime() - initialDate.getTime()) / msInDay + offset) / 7),
-    [initialDate, offset],
-  );
-  const messagesMap = useMemo(() => {
-    const arr = [...new Array(7)].map((_, day) =>
-      [...new Array(53)].map((_, week) => ({
-        date: new Date(initialDate.getTime() + (week * 7 + day - initialDate.getDay()) * msInDay),
-        count: 0,
-      })),
-    );
-    for (const m of messages) {
-      const date = new Date(`${m.day}T00:00:00+09:00`);
-      const week = dateToWeek(date);
-      arr[date.getDay()][week] = { date, count: m.count };
-    }
-    return arr;
-  }, [messages, initialDate, dateToWeek]);
-
-  const months = [...new Array(12)].map((_, i) => {
-    const date = new Date(`${year}-${(i + 1).toString().padStart(2, '0')}-01T00:00:00+09:00`);
-    const nextDate = new Date(`${year}-${(i + 1).toString().padStart(2, '0')}-01T00:00:00+09:00`);
-    nextDate.setMonth(nextDate.getMonth() + 1);
-    const diff = dateToWeek(nextDate) - dateToWeek(date);
-    return { date, diff };
-  });
-
-  if (loading) {
-    return <Skeleton height="calc(100cqw / 53 * 7 + 1rem)" />;
-  }
+  const move = (event: KeyboardEvent, index: number) => {
+    const offsets = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
+    const offset = offsets[event.key as keyof typeof offsets];
+    if (!offset) return;
+    event.preventDefault();
+    grid.current?.querySelector<HTMLButtonElement>(`[data-day="${index + offset}"]`)?.focus();
+  };
+  const label = ({ label, weekday, count }: Activity['days'][number]) =>
+    `${label} (${weekdays[weekday]}) ${formatCount(count)}件`;
 
   return (
-    <div className="@container w-full overflow-x-auto">
-      <table>
-        <thead>
-          <tr>
-            {months.map(({ date, diff }) => (
-              <th key={date.toString()} colSpan={diff} className="text-left">
-                {date.getMonth() + 1}月
-              </th>
+    <Card>
+      <div className="recap-heading">
+        <h2>投稿カレンダー</h2>
+        <div className="flex flex-wrap gap-x-4 text-sm">
+          <span className="flex gap-1">
+            投稿日数<strong>{activeDays}日</strong>
+          </span>
+          <span className="flex gap-1">
+            最長連続<strong>{longestStreak}日</strong>
+          </span>
+        </div>
+      </div>
+      <div ref={grid} className="recap-calendar">
+        {[days.filter((d) => d.month < 6), days.filter((d) => d.month >= 6)].map((half, i) => (
+          <div
+            className="recap-half"
+            key={i}
+            style={{ gridTemplateColumns: `repeat(${half[half.length - 1].week + 1}, minmax(0, 1fr))` }}
+          >
+            {half
+              .filter((d) => d.day === 1)
+              .map((d) => (
+                <span key={d.month} className="recap-month" style={{ gridColumn: `${d.week + 1} / span 3` }}>
+                  {d.month + 1}月
+                </span>
+              ))}
+            {half.map((d) => (
+              <button
+                type="button"
+                key={d.index}
+                className="recap-cell"
+                style={{ gridColumn: d.week + 1, gridRow: d.weekday + 2 }}
+                data-day={d.index}
+                data-level={Math.ceil(Math.sqrt(d.count / days[peak].count) * 4)}
+                data-active={active.index === d.index}
+                aria-label={label(d)}
+                aria-pressed={selected === d.index}
+                tabIndex={selected === d.index ? 0 : -1}
+                onKeyDown={(event) => move(event, d.index)}
+                onClick={() => setSelected(d.index)}
+                onMouseEnter={() => setHovered(d.index)}
+                onMouseLeave={() => setHovered(null)}
+                onFocus={() => {
+                  setHovered(null);
+                  setSelected(d.index);
+                }}
+              />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {messagesMap.map((week, i) => (
-            <tr key={i}>
-              {week.map(({ count, date }, j) =>
-                initialDate <= date && date < endDate ? (
-                  <td key={j}>
-                    <Tooltip withArrow label={`${formatDate(date)} (${count}投稿)`}>
-                      <span
-                        className={clsx(
-                          'block p-px size-[max(12px,calc(100cqw/53-2px))] border border-gray-300 rounded',
-                          count === 0 && 'bg-gray-50',
-                          0 < count && count <= 3 && 'bg-blue-100',
-                          3 < count && count <= 5 && 'bg-sky-100',
-                          5 < count && count <= 10 && 'bg-cyan-100',
-                          10 < count && count <= 20 && 'bg-teal-100',
-                          20 < count && count <= 30 && 'bg-emerald-100',
-                          30 < count && count <= 50 && 'bg-green-200',
-                          50 < count && count <= 100 && 'bg-lime-200',
-                          100 < count && count <= 200 && 'bg-yellow-300',
-                          200 < count && count <= 300 && 'bg-amber-300',
-                          300 < count && count <= 500 && 'bg-orange-300',
-                          500 < count && 'bg-red-300',
-                        )}
-                      />
-                    </Tooltip>
-                  </td>
-                ) : (
-                  <td key={j} className="size-[max(12px,calc(100cqw/53-2px))]" />
-                ),
-              )}
-            </tr>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-between gap-2 flex-wrap mt-3 text-sm">
+        <span className="tabular-nums">
+          <strong className="recap-accent">{label(active)}</strong>
+          {active.count === days[peak].count && <span className="recap-muted ml-2">最多</span>}
+        </span>
+        <span className="recap-muted flex items-center gap-1 text-xs" aria-hidden>
+          少ない
+          {[0, 1, 2, 3, 4].map((level) => (
+            <span key={level} className="recap-cell size-3" data-level={level} />
           ))}
-        </tbody>
-      </table>
-    </div>
+          多い
+        </span>
+      </div>
+    </Card>
   );
 };

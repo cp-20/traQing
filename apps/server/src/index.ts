@@ -4,6 +4,7 @@ import {
   getApiQueryMetrics,
   MessageContentsQuerySchema,
   MessagesQuerySchema,
+  RecapQuerySchema,
   recordApiQueryMetric,
   StampsMeanUsageQuerySchema,
   StampsQuerySchema,
@@ -31,6 +32,9 @@ import {
   getMessagesRankingCached,
   getMessagesTimelineCached,
   getOgInfo,
+  getPersonalRecap,
+  getRecapComparison,
+  getRecapHighlightsCached,
   getReceivedMessageStampsRankingCached,
   getStampRankingCached,
   getStampsCached,
@@ -68,6 +72,9 @@ const normalizeQuery = (url: string) => {
 };
 
 const databaseQueryMetricPaths = new Set([
+  '/recap',
+  '/recap/comparison',
+  '/recap/highlights',
   '/messages',
   '/message-contents',
   '/channel-messages-ranking',
@@ -153,6 +160,18 @@ const routes = app
     await setSubscriptionLevel(token, channelId, level);
     return c.body(null, 200);
   })
+  .get('/recap', zValidator('query', RecapQuerySchema), cacheMiddleware, async (c) =>
+    c.json(await getPersonalRecap(c.req.valid('query')), 200),
+  )
+  .get('/recap/comparison', zValidator('query', RecapQuerySchema), cacheMiddleware, async (c) =>
+    c.json(await getRecapComparison(c.req.valid('query')), 200),
+  )
+  .get(
+    '/recap/highlights',
+    zValidator('query', RecapQuerySchema.extend({ stampId: z.guid() })),
+    cacheMiddleware,
+    async (c) => c.json(await getRecapHighlightsCached(c.req.valid('query')), 200),
+  )
   .get('/messages', zValidator('query', MessagesQuerySchema), cacheMiddleware, async (c) =>
     c.json(await getMessagesCached(c.req.valid('query')), 200),
   )

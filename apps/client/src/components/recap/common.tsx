@@ -1,3 +1,4 @@
+import { Button } from '@mantine/core';
 import type { FC } from 'react';
 import { RankingItemSkeleton } from '@/components/rankings';
 import { type DateRange, dateRangeToQuery } from '@/composables/useDateRangePicker';
@@ -14,6 +15,15 @@ export const yearToDateRange = (year: number) => {
 };
 
 export const yearToQuery = (year: number) => dateRangeToQuery(yearToDateRange(year));
+
+export const Retry: FC<{ onRetry: () => void }> = ({ onRetry }) => (
+  <div role="alert" className="flex items-center flex-wrap gap-2 text-sm">
+    データを取得できませんでした
+    <Button size="xs" variant="default" onClick={onRetry}>
+      再試行
+    </Button>
+  </div>
+);
 
 export const RankingSkeleton: FC<{ length: number }> = ({ length }) => (
   <div className="flex flex-col">

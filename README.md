@@ -14,6 +14,10 @@
   - `DATABASE_URL` データベースに接続するためのURL
     - PostgreSQL です
 
+## 個人recap
+
+[集計の定義、表示時間の比較と再現手順](./docs/recap.md)
+
 ## APIドキュメント
 
 TODO: 後で整備する
