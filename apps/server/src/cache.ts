@@ -8,28 +8,29 @@ export class TTLCache<K, V> {
   private pending: Map<K, Promise<V>> = new Map();
 
   constructor(
-    private ttl: number,
+    private ttl: number | ((value: V) => number),
     private maxEntries = Number.POSITIVE_INFINITY,
   ) {}
 
   private setCache(key: K, value: V) {
     if (this.maxEntries <= 0) return;
+    this.cache.delete(key);
     if (this.cache.size >= this.maxEntries) {
       const oldest = this.cache.keys().next();
       if (!oldest.done) this.cache.delete(oldest.value);
     }
-    this.cache.set(key, { value, expiresAt: Date.now() + this.ttl * 1000 });
+    const ttl = typeof this.ttl === 'number' ? this.ttl : this.ttl(value);
+    this.cache.set(key, { value, expiresAt: Date.now() + ttl * 1000 });
   }
 
-  async get(key: K, fetcher: () => Promise<V>): Promise<V> {
+  // 期限が切れた値はfetcherに渡し、取り直せなかったときに使えるようにする。
+  async get(key: K, fetcher: (stale?: V) => Promise<V>): Promise<V> {
     const cached = this.cache.get(key);
     if (cached && Date.now() <= cached.expiresAt) return cached.value;
-    if (cached) this.cache.delete(key);
-
     const pending = this.pending.get(key);
     if (pending) return pending;
 
-    const request = fetcher();
+    const request = fetcher(cached?.value);
     this.pending.set(key, request);
     try {
       const value = await request;
@@ -65,7 +66,7 @@ export const memorize = <Args extends unknown[], Result>(
   return fetcher;
 };
 
-const masterCache = new Map<string, TTLCache<string, unknown>>();
+const masterCache = new Map<string, Pick<TTLCache<string, unknown>, 'list' | 'purge'>>();
 
 export const getCaches = () => {
   return [...masterCache].map(([key, cache]) => ({ key, cache: cache.list() }));

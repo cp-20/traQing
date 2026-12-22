@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import type { FC, JSX } from 'react';
 import { imageSources } from '@/lib/imageProxy';
 
@@ -16,6 +17,7 @@ export const StampImage: FC<Props> = ({ stampId, size = 24, ...props }) => {
       loading="lazy"
       {...props}
       alt=""
+      className={clsx('object-contain', props.className)}
     />
   );
 };

@@ -4,20 +4,14 @@ import { NearViewport } from '@/components/NearViewport';
 import { useChannels } from '@/hooks/useChannels';
 import { useMessage } from '@/hooks/useMessage';
 import { useUsers } from '@/hooks/useUsers';
-import { useRenderedMessage } from './MessageProvider';
-import './TraqMessage.css';
-import { useOpenGraph } from '@/hooks/useOpenGraph';
 import { StampImage } from '../StampImage';
 import { UserAvatar } from '../UserAvatar';
-
-const formatDate = (date: Date) => {
-  const year = date.getFullYear();
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-  const hour = date.getHours().toString().padStart(2, '0');
-  const minute = date.getMinutes().toString().padStart(2, '0');
-  return `${year}/${month}/${day} ${hour}:${minute}`;
-};
+import { formatDate } from './file';
+import { MessageFileSummary, MessageFiles } from './MessageFiles';
+import { useRenderedMessage } from './MessageProvider';
+import { UrlPreview } from './UrlPreview';
+import './stamp.scss';
+import './TraqMessage.css';
 
 type TraqMessageProps = {
   messageId: string;
@@ -42,22 +36,10 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
   const quotedMessages = markdown.embeddings
     .filter((e) => e.type === 'message')
     .map((e) => <QuotedMessage key={e.id} messageId={e.id} />);
-  const attachedImages = markdown.embeddings
-    .filter((e) => e.type === 'file')
-    .map((e) => (
-      <div key={e.id} className="w-64 max-w-full aspect-video">
-        <img
-          className="w-full h-full object-contain"
-          loading="lazy"
-          decoding="async"
-          src={`/api/files/${e.id}`}
-          alt=""
-        />
-      </div>
-    ));
+  const fileIds = markdown.embeddings.filter((e) => e.type === 'file').map((e) => e.id);
   const urlRichPreviews = markdown.embeddings
     .filter((e) => e.type === 'url')
-    .map((e) => <UrlRichPreview key={e.url} url={e.url} />);
+    .map((e, i) => <UrlPreview key={`${e.url}-${i}`} url={e.url} />);
 
   const date = new Date(message.createdAt);
   const formattedDate = formatDate(date);
@@ -86,18 +68,18 @@ export const TraqMessage: FC<TraqMessageProps> = ({ messageId, annotation }) => 
           </Text>
           {annotation && <div className="ml-auto">{annotation}</div>}
         </div>
-        <div className="flex flex-col gap-1 min-w-0 flex-1">
+        <div className="flex flex-col gap-4 min-w-0 flex-1">
           {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Markdownレンダリング処理を外部でやるため */}
           <div className="traq-markdown" dangerouslySetInnerHTML={{ __html: markdown.renderedText }} />
           {quotedMessages.length > 0 && <div className="space-y-2">{quotedMessages}</div>}
-          {attachedImages.length > 0 && <div className="flex flex-wrap gap-2">{attachedImages}</div>}
-          {urlRichPreviews.length > 0 && <div>{urlRichPreviews}</div>}
+          {fileIds.length > 0 && <MessageFiles fileIds={fileIds} />}
+          {urlRichPreviews}
         </div>
       </div>
-      <div className="flex gap-1 flex-wrap">
+      <div className="flex gap-1 flex-wrap mt-2">
         {sortedStamps.map(([stampId, { count }]) => (
-          <div className="traq-message-stamp flex items-center gap-1 px-2 py-1 rounded" key={stampId}>
-            <StampImage stampId={stampId} size={16} className="size-4" />
+          <div className="traq-message-stamp flex items-center gap-1.5 rounded" key={stampId}>
+            <StampImage stampId={stampId} size={20} className="size-5" />
             <span className="font-semibold text-sm">{count}</span>
           </div>
         ))}
@@ -129,6 +111,8 @@ const QuotedMessage: FC<QuotedMessageProps> = ({ messageId }) => {
   }
 
   const channel = getChannelName(message.channelId);
+  const fileIds = markdown.embeddings.filter((e) => e.type === 'file').map((e) => e.id);
+  const hasQuote = markdown.embeddings.some((e) => e.type === 'message');
 
   return (
     <div className="traq-message-quote pl-2 py-1">
@@ -143,6 +127,8 @@ const QuotedMessage: FC<QuotedMessageProps> = ({ messageId }) => {
       </div>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Markdownレンダリング処理を外部でやるため */}
       <div className="traq-markdown traq-markdown-quoted" dangerouslySetInnerHTML={{ __html: markdown.renderedText }} />
+      {hasQuote && <div className="traq-message-quote pl-4 my-2">引用メッセージ</div>}
+      {fileIds.length > 0 && <MessageFileSummary fileIds={fileIds} />}
       <Text c="dimmed" fz="xs" className="flex gap-1">
         <span>#{channel}</span>
         <span> - </span>
@@ -168,49 +154,3 @@ export const TraqMessageSkeleton: FC = () => (
     </div>
   </div>
 );
-
-type UrlRichPreviewProps = { url: string };
-
-const UrlRichPreview: FC<UrlRichPreviewProps> = ({ url }) => {
-  const data = useOpenGraph(url);
-
-  if (data.status === 'loading') return <Skeleton h={104} maw={384} className="mb-4" />;
-  if (data.status === 'error') return null;
-
-  const og = data.data;
-
-  return (
-    <a
-      href={url}
-      className="traq-message-preview rounded-md flex flex-col gap-2 mb-4 transition-all duration-200 max-w-96"
-    >
-      {og.type === 'article' && og.image && (
-        <div className="aspect-video">
-          <img className="w-full h-full object-contain" src={og.image} alt="" loading="lazy" decoding="async" />
-        </div>
-      )}
-      <div className="flex items-center">
-        {og.type === 'summary' && og.image && (
-          <img
-            className="border-r size-24 shrink-0 object-contain"
-            src={og.image}
-            alt=""
-            loading="lazy"
-            decoding="async"
-          />
-        )}
-        <div className="px-4 py-2">
-          <Text fz="sm" className="font-semibold">
-            {og.title}
-          </Text>
-          <Text fz="sm" lineClamp={og.type === 'summary' ? 3 : 2}>
-            {og.description}
-          </Text>
-          <Text fz="xs" c="dimmed">
-            {og.origin}
-          </Text>
-        </div>
-      </div>
-    </a>
-  );
-};

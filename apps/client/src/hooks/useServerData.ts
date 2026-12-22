@@ -1,7 +1,7 @@
 import { parseResponse } from 'hono/client';
 import useSWR from 'swr';
 import useImmutableSWR from 'swr/immutable';
-import type { Channel, Message, MyUserDetail, Stamp, User, UserGroup } from 'traq-bot-ts';
+import type { Channel, FileInfo, Message, MyUserDetail, Stamp, User, UserGroup } from 'traq-bot-ts';
 import { client } from '@/features/api';
 
 export const useSubscriptionsData = () => {
@@ -114,14 +114,28 @@ export const useMessageStampsData = () => {
 };
 
 export type OpenGraph = {
-  title?: string;
+  type: string;
+  title: string;
   description?: string;
-  origin?: string;
   image?: string;
-  type: 'summary' | 'article';
+  video?: string;
 };
 export const useOpenGraphData = (url: string) => {
-  return useImmutableSWR<OpenGraph>(`/api/og?url=${encodeURIComponent(url)}`, () =>
+  return useImmutableSWR<OpenGraph | null>(`/api/og?url=${encodeURIComponent(url)}`, () =>
     parseResponse(client.og.$get({ query: { url } })),
   );
+};
+
+export type FileMeta = Pick<
+  FileInfo,
+  'id' | 'name' | 'mime' | 'size' | 'isAnimatedImage' | 'thumbnails' | 'createdAt' | 'channelId' | 'uploaderId'
+>;
+// 画像が1枚だけかどうかで表示が変わるため、投稿内の全ファイルが揃ってから返す。
+export const useFileMetas = (fileIds: string[]) => {
+  return useImmutableSWR<FileMeta[]>(['/api/files/meta', ...fileIds], async () => {
+    const metas = await Promise.all(
+      fileIds.map((id) => parseResponse(client.files[':id'].meta.$get({ param: { id } }))),
+    );
+    return metas.filter((meta) => meta !== null) as FileMeta[];
+  });
 };

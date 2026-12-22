@@ -23,16 +23,6 @@
   text-decoration: underline;
 }
 
-.traq-markdown .emoji {
-  height: 24px;
-  width: 24px;
-  display: inline-block;
-  background-size: contain;
-  text-indent: 24px;
-  overflow: hidden;
-  vertical-align: -4px;
-}
-
 .traq-markdown blockquote {
   border-left: 4px solid
     light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
@@ -91,8 +81,7 @@
   }
 }
 
-.traq-message-card,
-.traq-message-preview {
+.traq-message-card {
   border: 1px solid
     light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
   background: light-dark(
@@ -101,14 +90,9 @@
   );
 }
 
-.traq-message-preview:hover {
-  background: light-dark(
-    var(--mantine-color-gray-0),
-    var(--mantine-color-dark-6)
-  );
-}
-
 .traq-message-stamp {
+  height: 1.5rem;
+  padding: 0.125rem 0.25rem;
   background: light-dark(
     var(--mantine-color-gray-1),
     var(--mantine-color-dark-6)

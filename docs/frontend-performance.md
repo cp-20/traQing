@@ -96,6 +96,7 @@ CLSはChromiumの `layout-shift` を初期表示から通信が落ち着くま�
 bun run --cwd apps/client playwright-core install chromium --only-shell
 bun run apps/client/tests/recap.e2e.ts
 bun run apps/client/tests/frontend.e2e.ts
+bun run apps/client/tests/media.e2e.ts
 
 baseline=$(mktemp -d)
 git archive ff22d46 | tar -x -C "$baseline"
@@ -111,6 +112,8 @@ PERF_RICH_POSTS=1 bun run apps/client/tests/performance.e2e.ts
 PERF_SPARSE_RANKINGS=1 bun run apps/client/tests/performance.e2e.ts
 docker stop "$container"
 ```
+
+[添付とリンクのテスト](../apps/client/tests/media.e2e.ts) は、動画のシーク、アニメーション画像、スタンプのエフェクト、リンクのプレビューを確認する。`MEDIA_SCREENSHOTS` にディレクトリを指定すると投稿の画像を保存する。
 
 [共通のテスト環境](../apps/client/tests/browser.ts) では、投稿24万件・リアクション48万件を含むPostgreSQLとローカルの集計APIを使う。ユーザー1,201人・チャンネル160件・スタンプ500件の一覧、グループ1件・メンバー1人、タグ50件とクエリ統計を固定し、画像は固定サイズのSVGに置き換える。外部サイトへの通信は止める。多数の添付や外部の画像・フォント配信の遅延による変動は含まない。
 

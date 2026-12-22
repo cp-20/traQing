@@ -16,13 +16,13 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { getCaches } from '@/cache';
 import { extractWords } from '@/extractor';
+import { getFileMeta, proxyFile, proxyThumbnail } from '@/files';
 import {
   forgotCaches,
   getChannelMessageRankingCached,
   getChannelStampsRankingCached,
   getChannelSubscribers,
   getChannels,
-  getFile,
   getGaveMessageStampsRankingCached,
   getMe,
   getMessage,
@@ -31,7 +31,6 @@ import {
   getMessagesCached,
   getMessagesRankingCached,
   getMessagesTimelineCached,
-  getOgInfo,
   getPersonalRecap,
   getRecapComparison,
   getRecapHighlightsCached,
@@ -47,6 +46,7 @@ import {
   getUsers,
   setSubscriptionLevel,
 } from '@/gateway';
+import { getOpenGraph } from '@/ogp';
 import { tokenKey, traqAuthRoutes } from './auth';
 
 const secretKey = process.env.SECRET_KEY;
@@ -62,6 +62,9 @@ const cacheMiddleware = createMiddleware(async (c, next) => {
   c.header('Cache-Control', 'private, max-age=60, stale-while-revalidate=86400');
   await next();
 });
+
+// traQのAPIのパスに埋め込むため、UUID以外は受け付けない。
+const fileIdValidator = zValidator('param', z.object({ id: z.guid() }));
 
 const normalizeQuery = (url: string) => {
   const params = [...new URL(url).searchParams.entries()].sort(([aKey, aValue], [bKey, bValue]) => {
@@ -235,10 +238,14 @@ const routes = app
     c.json(await getChannelSubscribers(c.req.param('id')), 200),
   )
   .get('/message-stamps', cacheMiddleware, async (c) => c.json(await getMessageStamps(), 200))
-  .get('/og', zValidator('query', z.object({ url: z.string() })), cacheMiddleware, async (c) => {
-    const ogData = await getOgInfo(c.req.valid('query').url);
-    if (ogData === null) return c.text('Not Found', 404);
-    return c.json(ogData, 200);
+  .get('/og', zValidator('query', z.object({ url: z.url({ protocol: /^https?$/ }) })), cacheMiddleware, async (c) =>
+    c.json(await getOpenGraph(c.req.valid('query').url, c.get('token')), 200),
+  )
+  .get('/files/:id/meta', fileIdValidator, async (c) => {
+    const meta = await getFileMeta(c.req.valid('param').id);
+    // アップロード後に変わらないため、本体と同じく長期間キャッシュする。
+    if (meta) c.header('Cache-Control', 'private, max-age=31536000');
+    return c.json(meta, 200);
   })
   .get('/admin/query-metrics', zValidator('query', ApiQueryMetricsQuerySchema), async (c) => {
     return c.json(await getApiQueryMetrics(c.req.valid('query'), [...databaseQueryMetricPaths]), 200);
@@ -263,13 +270,14 @@ const routes = app
     console.log('Caches cleared');
     return c.body(null, 204);
   })
-  .on('GET', '/files/:id', async (c) => {
-    const fileId = c.req.param('id');
-    const file = await getFile(fileId);
-    c.header('Content-Type', file.type);
-    c.header('Cache-Control', 'private, max-age=31536000');
-    return c.newResponse(file.stream());
-  });
+  .on('GET', '/files/:id', fileIdValidator, (c) => proxyFile(c.req.valid('param').id, c.req.raw))
+  .on(
+    'GET',
+    '/files/:id/thumbnail',
+    fileIdValidator,
+    zValidator('query', z.object({ type: z.enum(['image', 'waveform']).default('image') })),
+    (c) => proxyThumbnail(c.req.valid('param').id, c.req.valid('query').type, c.req.raw),
+  );
 
 export default {
   port: 8080,
