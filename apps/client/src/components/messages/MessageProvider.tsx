@@ -67,7 +67,8 @@ export const MessageProvider: FC<{ children: ReactNode }> = ({ children }) => {
       generateChannelHref: (id) => `https://q.trap.jp/channel/${id}`,
       generateStampHref: (fileId) => {
         const id = stampFiles.get(fileId);
-        return id ? `https://image-proxy.trap.jp/stamp/${id}?format=webp&width=64&height=64` : `/api/files/${fileId}`;
+        // ex-large (48px) を高精細な画面でも粗くしないため、本家のスタンプと同じ128pxまで使う。
+        return id ? `https://image-proxy.trap.jp/stamp/${id}?format=webp&width=128&height=128` : `/api/files/${fileId}`;
       },
     };
     return new renderer.traQMarkdownIt(store, undefined, 'https://q.trap.jp');

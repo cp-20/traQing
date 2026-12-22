@@ -1,0 +1,192 @@
+/* 寸法は本家 (traQ_S-UIのMessageFileList*.vueとMessageFileSummary*.vue) に合わせる。 */
+.traq-files-images {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 16px;
+}
+
+.traq-file-image,
+.traq-file-video,
+.traq-file-audio,
+.traq-file-summary-image {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  border: 2px solid
+    light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: 6px;
+}
+
+.traq-file-image {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 240px;
+  height: 160px;
+}
+
+.traq-file-image img {
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.traq-file-image-large {
+  width: auto;
+  height: auto;
+}
+
+.traq-file-image-large img {
+  width: clamp(100px, 100%, 600px);
+  height: auto;
+  max-height: 450px;
+}
+
+.traq-file-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: auto;
+  color: white;
+  border-radius: 50%;
+  backdrop-filter: brightness(0.5);
+}
+
+.traq-file-viewer {
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  background: transparent;
+}
+
+.traq-file-viewer::backdrop {
+  background: rgb(0 0 0 / 0.8);
+}
+
+.traq-file-viewer button {
+  display: block;
+  cursor: zoom-out;
+}
+
+.traq-file-viewer img {
+  max-width: 96vw;
+  max-height: 96dvh;
+  object-fit: contain;
+}
+
+.traq-file-video {
+  width: max-content;
+  max-width: min(600px, 100%);
+}
+
+.traq-file-video-unloaded {
+  min-width: min(300px, 100%);
+}
+
+.traq-file-video video {
+  display: block;
+  max-width: 100%;
+  max-height: 450px;
+  margin: auto;
+}
+
+.traq-file-video-overlay {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  color: white;
+  background: rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.traq-file-video:hover .traq-file-video-overlay,
+.traq-file-video-overlay:focus-within {
+  backdrop-filter: blur(4px);
+  opacity: 1;
+}
+
+/* ホバーのない端末では、見えないリンクが動画のタップを横取りしないようにする。 */
+@media (hover: none) {
+  .traq-file-video-overlay {
+    display: none;
+  }
+}
+
+.traq-file-audio {
+  width: 600px;
+}
+
+.traq-file-audio audio {
+  width: 100%;
+}
+
+.traq-file-card {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 400px;
+  height: 64px;
+  overflow: hidden;
+  border: 2px solid
+    light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: 4px;
+}
+
+.traq-file-description {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 16px;
+}
+
+.traq-file-description a:first-child {
+  display: flex;
+  flex: 1;
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+.traq-file-size {
+  font-size: 0.875rem;
+  opacity: 0.7;
+}
+
+.traq-file-summary {
+  display: flex;
+  gap: 1rem;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    black calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+.traq-file-summary-image {
+  flex: none;
+  width: 9rem;
+  height: 6rem;
+}
+
+.traq-file-summary-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.traq-file-summary-file {
+  display: flex;
+  flex: none;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid
+    light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-radius: 4px;
+}
