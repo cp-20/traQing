@@ -1,15 +1,16 @@
 import type { FC } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageLoader } from '@/components/PageLoader';
-import { useChannels } from '@/hooks/useChannels';
+import { useChannelsData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
 import { ChannelDetail } from '@/pages/channels/ChannelDetail';
+import { findChannelIdByUrlPath } from '@/utils/channelPath';
 
 export const ChannelDetailPage: FC = () => {
   const { '*': channelName } = useParams<{ '*': string }>();
-  const { channels, getChannelId } = useChannels();
+  const { data: channels } = useChannelsData();
   assert(channelName);
-  const channelId = getChannelId(channelName);
+  const channelId = channels && findChannelIdByUrlPath(channels, channelName);
 
   if (!channels) return <PageLoader />;
 

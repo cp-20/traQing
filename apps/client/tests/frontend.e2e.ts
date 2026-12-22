@@ -223,7 +223,31 @@ const checkMarkdown = async () => {
   }
 };
 
+const checkUrlCase = async () => {
+  const cases = [
+    ['/users/USER1199', '@user1199'],
+    ['/Users/Recap', '@recap'],
+    ['/users/RECAP/recap/2024', '@recap'],
+    ['/channels/CHANNEL1', 'channel1'],
+    ['/stamps/STAMP1', 'stamp1'],
+    ['/groups/TEAM', '@team'],
+  ];
+  for (const [path, name] of cases) {
+    const { page, goto, errors } = await open(1440, false);
+    page.setDefaultTimeout(6000);
+    await page.clock.setFixedTime(date);
+    await goto(path);
+    await page.locator('main').getByText(name).first().waitFor();
+    const section = `/${path.split('/')[1].toLowerCase()}`;
+    await page.locator(`a.traqing-sidebar-nav-link[href="${section}"][data-active]`).waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('ok', path);
+  }
+};
+
 try {
+  await checkUrlCase();
   await checkRouteRequests();
   await checkPlaygroundFilters();
   await checkPlayground();

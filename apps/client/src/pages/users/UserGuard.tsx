@@ -4,7 +4,7 @@ import type { User } from 'traq-bot-ts';
 import { PageLoader } from '@/components/PageLoader';
 import { useMeData, useUsersData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
-import { indexByIdAndName } from '@/utils/indexByIdAndName';
+import { findByUrlName } from '@/utils/indexByIdAndName';
 
 export type UserContext = {
   user: User;
@@ -16,7 +16,7 @@ export const UserGuard: FC = () => {
   const { data: me } = useMeData();
   const self = me?.name === username;
   const { data: users } = useUsersData(!self);
-  const user = self ? me : users && indexByIdAndName(users).byName.get(username);
+  const user = self ? me : users && findByUrlName(users, username);
 
   if (!user && !users) return <PageLoader />;
 

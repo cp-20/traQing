@@ -1,18 +1,19 @@
 import type { FC } from 'react';
 import { Link, useParams } from 'react-router';
-import { useGroups } from '@/hooks/useGroups';
+import { useGroupsData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
 import { GroupDetail } from '@/pages/groups/GroupDetail';
+import { findByUrlName } from '@/utils/indexByIdAndName';
 
 export const GroupDetailPage: FC = () => {
   const { groupName } = useParams<{ groupName: string }>();
   assert(groupName);
-  const { groups, getGroupId, getGroup } = useGroups();
-  const groupId = getGroupId(groupName);
+  const { data: groups } = useGroupsData();
+  const group = groups && findByUrlName(groups, groupName);
 
   return (
     <div className="traqing-loading-host">
-      {groups && !groupId ? (
+      {groups && !group ? (
         <div className="min-h-screen flex flex-col justify-center items-center gap-4">
           <div className="text-2xl font-semibold">
             <span>@{groupName}</span>
@@ -25,7 +26,7 @@ export const GroupDetailPage: FC = () => {
           </div>
         </div>
       ) : (
-        <GroupDetail groupName={groupName} group={groupId ? getGroup(groupId) : undefined} />
+        <GroupDetail groupName={group?.name ?? groupName} group={group} />
       )}
     </div>
   );

@@ -1,44 +1,18 @@
 import { useCallback } from 'react';
 import type { Channel } from 'traq-bot-ts';
 import { useChannelsData } from '@/hooks/useServerData';
+import { findChannelId } from '@/utils/channelPath';
 import { weakMemoize } from '@/utils/weakMemoize';
 
-type ChannelIndex = {
-  byId: Map<string, Channel>;
-  byNameAndParent: Map<string, Channel>;
-};
-
-const emptyChannelIndex: ChannelIndex = {
-  byId: new Map(),
-  byNameAndParent: new Map(),
-};
-
-const getChannelIndex = weakMemoize(
-  (channels: Channel[]): ChannelIndex => ({
-    byId: new Map(channels.map((c) => [c.id, c])),
-    byNameAndParent: new Map(channels.map((c) => [`${c.name}:${c.parentId}`, c])),
-  }),
-);
+const emptyById = new Map<string, Channel>();
+const getChannelsById = weakMemoize((channels: Channel[]) => new Map(channels.map((c) => [c.id, c])));
 
 export const useChannels = (enabled = true) => {
   const { data: channels } = useChannelsData(enabled);
-  const { byId, byNameAndParent } = channels ? getChannelIndex(channels) : emptyChannelIndex;
+  const byId = channels ? getChannelsById(channels) : emptyById;
 
   const getChannel = useCallback((id: string) => byId.get(id), [byId]);
-  const getChannelId = useCallback(
-    (fullname: string): string | undefined => {
-      if (!channels) return undefined;
-
-      let parentId: string | null = null;
-      for (const name of fullname.split('/')) {
-        parentId = byNameAndParent.get(`${name}:${parentId}`)?.id ?? null;
-        if (!parentId) return undefined;
-      }
-
-      return parentId ?? undefined;
-    },
-    [channels, byNameAndParent],
-  );
+  const getChannelId = useCallback((fullname: string) => channels && findChannelId(channels, fullname), [channels]);
 
   const getChannelName = useCallback(
     (id: string): string | undefined => {

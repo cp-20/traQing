@@ -1,15 +1,16 @@
 import type { FC } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageLoader } from '@/components/PageLoader';
-import { useMessageStamps } from '@/hooks/useMessageStamps';
+import { useMessageStampsData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
 import { StampDetail } from '@/pages/stamps/StampDetail';
+import { findByUrlName } from '@/utils/indexByIdAndName';
 
 export const StampDetailPage: FC = () => {
   const { stampName } = useParams<{ stampName: string }>();
   assert(stampName);
-  const { getStampId, stamps } = useMessageStamps();
-  const stampId = getStampId(stampName);
+  const { data: stamps } = useMessageStampsData();
+  const stampId = stamps && findByUrlName(stamps, stampName)?.id;
 
   if (!stamps) return <PageLoader />;
 

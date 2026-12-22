@@ -3,7 +3,8 @@ import type { Channel, Stamp, User } from 'traq-bot-ts';
 import { imageSources } from '../src/lib/imageProxy';
 import { searchChannels, searchStamps, searchUsers } from '../src/lib/search';
 import { cumulativeSeries } from '../src/lib/timeline';
-import { indexByIdAndName } from '../src/utils/indexByIdAndName';
+import { findChannelId, findChannelIdByUrlPath } from '../src/utils/channelPath';
+import { findByUrlName, indexByIdAndName } from '../src/utils/indexByIdAndName';
 
 describe('一覧のインデックスと検索', () => {
   test('取得した配列を共有し、同じ件数の新しい一覧に古い結果を返さない', () => {
@@ -34,6 +35,39 @@ describe('一覧のインデックスと検索', () => {
     ] as Channel[];
     expect(searchChannels(channels, 'test/S')).toEqual([channels[1]]);
     expect(searchChannels(channels, 'sub/test')).toEqual([]);
+  });
+});
+
+describe('URLの名前の解決', () => {
+  test('大文字小文字の違いを無視し、完全一致を優先する', () => {
+    const items = [
+      { id: '1', name: 'Foo' },
+      { id: '2', name: 'foo' },
+      { id: '3', name: 'Bar_Baz' },
+    ];
+    expect(findByUrlName(items, 'Foo')?.id).toBe('1');
+    expect(findByUrlName(items, 'foo')?.id).toBe('2');
+    expect(findByUrlName(items, 'FOO')?.id).toBe('1');
+    expect(findByUrlName(items, 'bar_baz')?.id).toBe('3');
+    expect(findByUrlName(items, 'bar')).toBeUndefined();
+  });
+
+  test('チャンネルは各階層の大文字小文字を無視し、別の親の同名チャンネルと混同しない', () => {
+    const channels = [
+      { id: '1', name: 'Team', parentId: null },
+      { id: '2', name: 'SysAd', parentId: '1' },
+      { id: '3', name: 'gps', parentId: null },
+      { id: '4', name: 'sysad', parentId: '3' },
+      { id: '5', name: 'team', parentId: null },
+      { id: '6', name: 'Log', parentId: '5' },
+    ] as Channel[];
+    expect(findChannelIdByUrlPath(channels, 'Team/SysAd')).toBe('2');
+    expect(findChannelIdByUrlPath(channels, 'TEAM/sysad')).toBe('2');
+    expect(findChannelIdByUrlPath(channels, 'GPS/SYSAD')).toBe('4');
+    expect(findChannelIdByUrlPath(channels, 'team/Log')).toBe('6');
+    expect(findChannelIdByUrlPath(channels, 'sysad')).toBeUndefined();
+    expect(findChannelIdByUrlPath(channels, 'gps/none')).toBeUndefined();
+    expect(findChannelId(channels, 'GPS')).toBeUndefined();
   });
 });
 
