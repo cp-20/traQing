@@ -51,7 +51,7 @@ type Props = {
 
 export const AppLayout: FC<Props> = ({ children }) => {
   const [opened, { toggle, close }] = useDisclosure();
-  const location = useLocation();
+  const pathname = useLocation().pathname.toLowerCase();
   const { data: me } = useMeData();
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('light');
@@ -65,7 +65,7 @@ export const AppLayout: FC<Props> = ({ children }) => {
       <ScrollArea flex={1} px="xs">
         <Stack gap={4}>
           {navItems.map(({ to, label, icon: Icon }) => {
-            const active = to === '/' ? location.pathname === '/' : location.pathname.startsWith(to);
+            const active = to === '/' ? pathname === '/' : pathname.startsWith(to);
             return (
               <NavLink
                 active={active}
