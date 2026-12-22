@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageLoader } from '@/components/PageLoader';
+import { useCanonicalUrl } from '@/hooks/useCanonicalUrl';
 import { useMessageStampsData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
 import { StampDetail } from '@/pages/stamps/StampDetail';
@@ -10,13 +11,14 @@ export const StampDetailPage: FC = () => {
   const { stampName } = useParams<{ stampName: string }>();
   assert(stampName);
   const { data: stamps } = useMessageStampsData();
-  const stampId = stamps && findByUrlName(stamps, stampName)?.id;
+  const stamp = stamps && findByUrlName(stamps, stampName);
+  useCanonicalUrl(stamp?.name);
 
   if (!stamps) return <PageLoader />;
 
   return (
     <div className="traqing-loading-host">
-      {!stampId && (
+      {!stamp && (
         <div className="min-h-screen flex flex-col justify-center items-center gap-4">
           <div className="text-2xl font-semibold">
             <span>:{stampName}:</span>
@@ -29,7 +31,7 @@ export const StampDetailPage: FC = () => {
           </div>
         </div>
       )}
-      {stampId && <StampDetail stampId={stampId} />}
+      {stamp && <StampDetail stampId={stamp.id} />}
     </div>
   );
 };

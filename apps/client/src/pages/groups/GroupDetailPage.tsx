@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import { Link, useParams } from 'react-router';
+import { useCanonicalUrl } from '@/hooks/useCanonicalUrl';
 import { useGroupsData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
 import { GroupDetail } from '@/pages/groups/GroupDetail';
@@ -10,6 +11,7 @@ export const GroupDetailPage: FC = () => {
   assert(groupName);
   const { data: groups } = useGroupsData();
   const group = groups && findByUrlName(groups, groupName);
+  useCanonicalUrl(group?.name);
 
   return (
     <div className="traqing-loading-host">

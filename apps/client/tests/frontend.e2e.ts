@@ -225,18 +225,21 @@ const checkMarkdown = async () => {
 
 const checkUrlCase = async () => {
   const cases = [
-    ['/users/USER1199', '@user1199'],
-    ['/Users/Recap', '@recap'],
-    ['/users/RECAP/recap/2024', '@recap'],
-    ['/channels/CHANNEL1', 'channel1'],
-    ['/stamps/STAMP1', 'stamp1'],
-    ['/groups/TEAM', '@team'],
+    ['/users/USER1199?a=B#C', '@user1199', '/users/user1199?a=B#C'],
+    ['/Users/Recap', '@recap', '/users/recap'],
+    ['/users/RECAP/Recap/2024', '@recap', '/users/recap/recap/2024'],
+    ['/channels/CHANNEL1', 'channel1', '/channels/channel1'],
+    ['/stamps/STAMP1', 'stamp1', '/stamps/stamp1'],
+    ['/groups/TEAM', '@team', '/groups/team'],
   ];
-  for (const [path, name] of cases) {
+  for (const [path, name, canonical] of cases) {
     const { page, goto, errors } = await open(1440, false);
     page.setDefaultTimeout(6000);
     await page.clock.setFixedTime(date);
     await goto(path);
+    await page.waitForURL(`http://recap.test${canonical}`);
+    // 履歴を増やさず置き換える (about:blankと合わせて2件)。
+    assert.equal(await page.evaluate(() => history.length), 2);
     await page.locator('main').getByText(name).first().waitFor();
     const section = `/${path.split('/')[1].toLowerCase()}`;
     await page.locator(`a.traqing-sidebar-nav-link[href="${section}"][data-active]`).waitFor();

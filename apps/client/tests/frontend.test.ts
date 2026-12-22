@@ -3,6 +3,7 @@ import type { Channel, Stamp, User } from 'traq-bot-ts';
 import { imageSources } from '../src/lib/imageProxy';
 import { searchChannels, searchStamps, searchUsers } from '../src/lib/search';
 import { cumulativeSeries } from '../src/lib/timeline';
+import { canonicalPath } from '../src/utils/canonicalPath';
 import { findChannelId, findChannelIdByUrlPath } from '../src/utils/channelPath';
 import { findByUrlName, indexByIdAndName } from '../src/utils/indexByIdAndName';
 
@@ -69,6 +70,14 @@ describe('URLの名前の解決', () => {
     expect(findChannelIdByUrlPath(channels, 'gps/none')).toBeUndefined();
     expect(findChannelId(channels, 'GPS')).toBeUndefined();
   });
+});
+
+test('URLを正式な表記に直し、正しいURLはエンコードも含めて変えない', () => {
+  expect(canonicalPath('/Users/CP20/Recap/2024', ['cp20'])).toBe('/users/cp20/recap/2024');
+  expect(canonicalPath('/channels/TEAM/sysad/', ['team', 'SysAd'])).toBe('/channels/team/SysAd/');
+  expect(canonicalPath('/groups/A%2Fb', ['a/B'])).toBe('/groups/a%2FB');
+  for (const path of ['/groups/%E7%8F%AD', '/groups/班']) expect(canonicalPath(path, ['班'])).toBe(path);
+  expect(canonicalPath('/stamps/a+b', ['a+b'])).toBe('/stamps/a+b');
 });
 
 test('累積グラフの欠けた日付・重複・順不同の結果と空の系列を扱う', () => {

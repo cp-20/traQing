@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { Link, Outlet, useParams } from 'react-router';
 import type { User } from 'traq-bot-ts';
 import { PageLoader } from '@/components/PageLoader';
+import { useCanonicalUrl } from '@/hooks/useCanonicalUrl';
 import { useMeData, useUsersData } from '@/hooks/useServerData';
 import { assert } from '@/lib/invariant';
 import { findByUrlName } from '@/utils/indexByIdAndName';
@@ -17,6 +18,7 @@ export const UserGuard: FC = () => {
   const self = me?.name === username;
   const { data: users } = useUsersData(!self);
   const user = self ? me : users && findByUrlName(users, username);
+  useCanonicalUrl(user?.name);
 
   if (!user && !users) return <PageLoader />;
 
