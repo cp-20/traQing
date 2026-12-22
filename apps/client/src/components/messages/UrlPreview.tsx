@@ -1,7 +1,7 @@
 import { Skeleton, useComputedColorScheme } from '@mantine/core';
 import { IconPlayerPlayFilled } from '@tabler/icons-react';
 import { type FC, useEffect, useRef, useState } from 'react';
-import { useOpenGraphData } from '@/hooks/useServerData';
+import { type OpenGraph, useOpenGraphData } from '@/hooks/useServerData';
 import { parseXPost } from './file';
 import './UrlPreview.css';
 
@@ -11,10 +11,9 @@ type UrlProps = { url: string };
 export const UrlPreview: FC<UrlProps> = ({ url }) => {
   const { data: og, isLoading } = useOpenGraphData(url);
   if (og === undefined && isLoading) return <Skeleton h={104} maw={384} />;
-  if (!og) {
-    const post = parseXPost(url);
-    return post ? <XPost url={url} {...post} /> : null;
-  }
+  const post = parseXPost(url);
+  if (post && !og?.image) return <XPost url={url} og={og} {...post} />;
+  if (!og) return null;
 
   if (og.type.startsWith('video') && og.image && og.video) {
     return (
@@ -78,8 +77,8 @@ const VideoEmbed: FC<{ image: string; video: string; title: string }> = ({ image
 
 const xEmbedOrigin = 'https://platform.twitter.com';
 
-// Xはサーバーからの取得を認めていないため、閲覧者が選んだときに公式の埋め込みを表示する。
-const XPost: FC<UrlProps & { id: string; user?: string }> = ({ url, id, user }) => {
+// サーバーからはポストの画像や動画を取得できないため、閲覧者が選んだときに公式の埋め込みを表示する。
+const XPost: FC<UrlProps & { id: string; user?: string; og?: OpenGraph | null }> = ({ url, id, user, og }) => {
   const [shown, setShown] = useState(false);
   const [height, setHeight] = useState(240);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -112,7 +111,11 @@ const XPost: FC<UrlProps & { id: string; user?: string }> = ({ url, id, user }) 
   return (
     <div className="traq-url-preview traq-url-video p-4">
       <a href={url} target="_blank" rel="noopener noreferrer" className="block">
-        <Description url={url} title={user ? `@${user} さんのポスト` : 'Xのポスト'} />
+        <Description
+          url={url}
+          title={og?.title ?? (user ? `@${user} さんのポスト` : 'Xのポスト')}
+          description={og?.description}
+        />
       </a>
       <button type="button" className="traq-url-show" onClick={() => setShown(true)}>
         ポストを表示

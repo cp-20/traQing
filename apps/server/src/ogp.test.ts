@@ -87,12 +87,42 @@ describe('OGPの取得', () => {
     expect((await getOpenGraph(url, 'viewer'))?.title).toBe('ページ');
     expect(getOgp).toHaveBeenCalledTimes(3);
   });
+});
 
-  test('XはtraQが取得できなくてもサーバーから取得しない', async () => {
+describe('XのoEmbed', () => {
+  const post = {
+    author_name: 'jack',
+    author_url: 'https://x.com/jack',
+    html: '<blockquote><p lang="en">a &lt;b&gt; &amp;amp; &#39;c&#39;<br>次 <a href="https://t.co/a">pic.twitter.com/a</a></p>&mdash; jack</blockquote>',
+  };
+
+  test('traQが取得できないポストの投稿者と本文を補う', async () => {
     mockTraq(empty);
-    const fetch = mockFetch(() => new Response(null, { status: 200 }));
-    expect(await getOpenGraph('https://x.com/jack/status/20', 'viewer')).toBeNull();
+    const fetch = mockFetch(() => Response.json(post));
+    expect(await getOpenGraph('https://twitter.com/jack/status/20?s=20', 'viewer')).toEqual({
+      type: 'article',
+      title: 'jack (@jack)',
+      description: "a <b> &amp; 'c'\n次 pic.twitter.com/a",
+    });
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get('url')).toBe('https://x.com/jack/status/20');
+  });
+
+  test('traQの結果があるときと、ポスト以外では使わない', async () => {
+    mockTraq({ ...empty, title: 'traQの結果' }, empty);
+    const fetch = mockFetch(() => Response.json(post));
+    expect((await getOpenGraph('https://x.com/jack/status/21', 'viewer'))?.title).toBe('traQの結果');
+    expect(await getOpenGraph('https://x.com/jack', 'viewer')).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test('Xの制限はYouTubeの取得を止めない', async () => {
+    mockTraq(empty);
+    mockFetch(() => new Response(null, { status: 429 }));
+    expect(await getOpenGraph('https://x.com/jack/status/22', 'viewer')).toBeNull();
+    const fetch = mockFetch(() => Response.json(oEmbed));
+    expect(await getOpenGraph('https://x.com/jack/status/23', 'viewer')).toBeNull();
+    expect((await getOpenGraph('https://youtu.be/separate', 'viewer'))?.title).toBe('動画');
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
 

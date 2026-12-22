@@ -20,6 +20,15 @@ const ranges: string[] = [];
 const originalFetch = globalThis.fetch;
 Object.assign(globalThis, {
   fetch: async (input: string, init?: RequestInit) => {
+    // oEmbedで取得できるポストと、取得できないポストを1件ずつ返す。
+    if (String(input).startsWith('https://publish.x.com/oembed')) {
+      if (!String(input).includes('status%2F20')) return new Response(null, { status: 404 });
+      return Response.json({
+        author_name: 'jack',
+        author_url: 'https://x.com/jack',
+        html: '<blockquote><p>just setting up my twttr</p></blockquote>',
+      });
+    }
     const match = String(input).match(/\/files\/([^/]+)(\/thumbnail)?$/);
     if (!match) return originalFetch(input, init);
     const file = files.get(match[1]);
@@ -173,17 +182,18 @@ const checkStamps = async () => {
 
 const checkPreviews = async () => {
   const { page, card, errors } = await show(
-    'https://www.youtube.com/watch?v=a https://example.com/article https://example.com/none https://x.com/jack/status/20',
+    'https://www.youtube.com/watch?v=a https://example.com/article https://example.com/none https://x.com/jack/status/20 https://x.com/alice/status/99',
   );
-  await card.getByRole('button', { name: 'ポストを表示' }).waitFor();
-  await card.getByText('@jack さんのポスト').waitFor();
+  await card.getByText('just setting up my twttr').waitFor();
+  await card.getByText('jack (@jack)').waitFor();
+  await card.getByText('@alice さんのポスト').waitFor();
   await page.waitForLoadState('networkidle');
-  assert.equal(await card.locator('.traq-url-preview').count(), 3, '取得できないリンクは本文だけにする');
+  assert.equal(await card.locator('.traq-url-preview').count(), 4, '取得できないリンクは本文だけにする');
   assert.equal(await card.locator('iframe').count(), 0);
   if (screenshots) await card.screenshot({ path: join(screenshots, 'previews.png') });
   await card.getByRole('button', { name: '動画を再生' }).click();
   await card.locator('iframe[src="https://www.youtube.com/embed/a"]').waitFor();
-  await card.getByRole('button', { name: 'ポストを表示' }).click();
+  await card.getByRole('button', { name: 'ポストを表示' }).first().click();
   await card.locator('iframe.traq-url-x[style*="321px"]').waitFor();
   assert.deepEqual(errors, []);
   await page.close();
