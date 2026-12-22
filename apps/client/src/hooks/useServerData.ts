@@ -126,7 +126,10 @@ export const useOpenGraphData = (url: string) => {
   );
 };
 
-export type FileMeta = Pick<FileInfo, 'id' | 'name' | 'mime' | 'size' | 'isAnimatedImage' | 'thumbnails'>;
+export type FileMeta = Pick<
+  FileInfo,
+  'id' | 'name' | 'mime' | 'size' | 'isAnimatedImage' | 'thumbnails' | 'createdAt' | 'channelId' | 'uploaderId'
+>;
 // 画像が1枚だけかどうかで表示が変わるため、投稿内の全ファイルが揃ってから返す。
 export const useFileMetas = (fileIds: string[]) => {
   return useImmutableSWR<FileMeta[]>(['/api/files/meta', ...fileIds], async () => {

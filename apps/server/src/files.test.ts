@@ -2,7 +2,7 @@ import { afterEach, expect, mock, test } from 'bun:test';
 
 process.env.TRAQ_TOKEN ??= 'bot';
 const { api } = await import('@/traQ/api');
-const { getFileMeta, proxyFile } = await import('@/files');
+const { getFileMeta, proxyFile, proxyThumbnail } = await import('@/files');
 
 const originalFetch = globalThis.fetch;
 const originalGetFileMeta = api.files.getFileMeta;
@@ -42,6 +42,13 @@ test('動画の途中だけを要求でき、認証情報や不要なヘッダ�
   expect(await res.text()).toBe('bc');
 });
 
+test('音声の波形をtraQから取得する', async () => {
+  const fetch = mockFetch(new Response('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } }));
+  const res = await proxyThumbnail('a', 'waveform', request());
+  expect(fetch.mock.calls[0][0]).toEndWith('/files/a/thumbnail?type=waveform');
+  expect(res.headers.get('content-type')).toBe('image/svg+xml');
+});
+
 test('投稿されたHTMLを直接開いても実行させない', async () => {
   mockFetch(new Response('<script></script>', { headers: { 'Content-Type': 'text/html' } }));
   const res = await proxyFile('a', request());
@@ -71,7 +78,17 @@ test('閲覧できないファイルはnullにし、一時的な失敗は保存�
   expect(await getFileMeta('private')).toBeNull();
   Object.assign(api.files, { getFileMeta: fail(500) });
   await expect(getFileMeta('temporary')).rejects.toBeInstanceOf(Response);
-  const meta = { id: 'temporary', name: 'a.mp4', mime: 'video/mp4', size: 4, isAnimatedImage: false, thumbnails: [] };
-  Object.assign(api.files, { getFileMeta: async () => ({ data: { ...meta, uploaderId: 'x' } }) });
+  const meta = {
+    id: 'temporary',
+    name: 'a.mp4',
+    mime: 'video/mp4',
+    size: 4,
+    isAnimatedImage: false,
+    thumbnails: [],
+    createdAt: '2026-01-01T00:00:00Z',
+    channelId: null,
+    uploaderId: 'user',
+  };
+  Object.assign(api.files, { getFileMeta: async () => ({ data: { ...meta, md5: 'x' } }) });
   expect(await getFileMeta('temporary')).toEqual(meta);
 });

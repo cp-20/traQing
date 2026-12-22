@@ -271,7 +271,13 @@ const routes = app
     return c.body(null, 204);
   })
   .on('GET', '/files/:id', fileIdValidator, (c) => proxyFile(c.req.valid('param').id, c.req.raw))
-  .on('GET', '/files/:id/thumbnail', fileIdValidator, (c) => proxyThumbnail(c.req.valid('param').id, c.req.raw));
+  .on(
+    'GET',
+    '/files/:id/thumbnail',
+    fileIdValidator,
+    zValidator('query', z.object({ type: z.enum(['image', 'waveform']).default('image') })),
+    (c) => proxyThumbnail(c.req.valid('param').id, c.req.valid('query').type, c.req.raw),
+  );
 
 export default {
   port: 8080,

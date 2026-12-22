@@ -7,7 +7,6 @@
 
 .traq-file-image,
 .traq-file-video,
-.traq-file-audio,
 .traq-file-summary-image {
   position: relative;
   max-width: 100%;
@@ -55,28 +54,6 @@
   backdrop-filter: brightness(0.5);
 }
 
-.traq-file-viewer {
-  max-width: none;
-  max-height: none;
-  margin: auto;
-  background: transparent;
-}
-
-.traq-file-viewer::backdrop {
-  background: rgb(0 0 0 / 0.8);
-}
-
-.traq-file-viewer button {
-  display: block;
-  cursor: zoom-out;
-}
-
-.traq-file-viewer img {
-  max-width: 96vw;
-  max-height: 96dvh;
-  object-fit: contain;
-}
-
 .traq-file-video {
   width: max-content;
   max-width: min(600px, 100%);
@@ -114,14 +91,6 @@
   .traq-file-video-overlay {
     display: none;
   }
-}
-
-.traq-file-audio {
-  width: 600px;
-}
-
-.traq-file-audio audio {
-  width: 100%;
 }
 
 .traq-file-card {

@@ -39,7 +39,8 @@ const proxy = async (path: string, request: Request) => {
 };
 
 export const proxyFile = (fileId: string, request: Request) => proxy(`/files/${fileId}`, request);
-export const proxyThumbnail = (fileId: string, request: Request) => proxy(`/files/${fileId}/thumbnail`, request);
+export const proxyThumbnail = (fileId: string, type: 'image' | 'waveform', request: Request) =>
+  proxy(`/files/${fileId}/thumbnail?type=${type}`, request);
 
 // 削除されたファイルと閲覧できないファイルはnullにする。
 export const getFileMeta = memorizeWithKey(
@@ -48,8 +49,8 @@ export const getFileMeta = memorizeWithKey(
   async (fileId: string) => {
     try {
       const { data } = await api.files.getFileMeta(fileId);
-      const { id, name, mime, size, isAnimatedImage, thumbnails } = data;
-      return { id, name, mime, size, isAnimatedImage, thumbnails };
+      const { id, name, mime, size, isAnimatedImage, thumbnails, createdAt, channelId, uploaderId } = data;
+      return { id, name, mime, size, isAnimatedImage, thumbnails, createdAt, channelId, uploaderId };
     } catch (error) {
       // traq-bot-tsは2xx以外の応答をそのまま投げる。
       if (error instanceof Response && (error.status === 403 || error.status === 404)) return null;

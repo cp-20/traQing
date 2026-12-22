@@ -1,24 +1,16 @@
 import { Skeleton } from '@mantine/core';
-import {
-  IconDownload,
-  IconFile,
-  IconFileMusic,
-  IconFileTypePdf,
-  IconLibraryPhoto,
-  IconMovie,
-  IconPhoto,
-  IconPlayerPlayFilled,
-  IconPresentation,
-} from '@tabler/icons-react';
+import { IconPlayerPlayFilled } from '@tabler/icons-react';
 import clsx from 'clsx';
-import { type FC, type MouseEvent, useState } from 'react';
+import { type FC, lazy, type MouseEvent, Suspense, useState } from 'react';
 import { type FileMeta, useFileMetas } from '@/hooks/useServerData';
-import { fileType, formatFileSize, groupFiles, imageThumbnail } from './file';
+import { AudioPlayer } from './AudioPlayer';
+import { FileDescription, FileTypeIcon } from './FileDescription';
+import { groupFiles, imageThumbnail, rawUrl, traqUrl } from './file';
 import './MessageFiles.css';
 
-const rawUrl = (id: string) => `/api/files/${id}`;
+const ImageViewer = lazy(() => import('./ImageViewer'));
+
 const thumbnailUrl = (meta: FileMeta) => (imageThumbnail(meta) ? `${rawUrl(meta.id)}/thumbnail` : rawUrl(meta.id));
-const traqUrl = (id: string) => `https://q.trap.jp/files/${id}`;
 
 type FilesProps = { fileIds: string[] };
 type FileProps = { meta: FileMeta };
@@ -50,11 +42,7 @@ export const MessageFiles: FC<FilesProps> = ({ fileIds }) => {
         <VideoFile key={meta.id} meta={meta} />
       ))}
       {audios.map((meta) => (
-        <div key={meta.id} className="traq-file-audio">
-          <FileDescription meta={meta} />
-          {/* biome-ignore lint/a11y/useMediaCaption: 投稿された音声に字幕はない */}
-          <audio controls preload="none" src={rawUrl(meta.id)} />
-        </div>
+        <AudioPlayer key={meta.id} meta={meta} />
       ))}
       {files.map((meta) => (
         <div key={meta.id} className="traq-file-card">
@@ -99,19 +87,9 @@ const ImageFile: FC<FileProps & { large: boolean }> = ({ meta, large }) => {
         {meta.isAnimatedImage && <PlayIcon />}
       </a>
       {opened && (
-        <dialog
-          ref={(dialog) => {
-            if (dialog && !dialog.open) dialog.showModal();
-          }}
-          className="traq-file-viewer"
-          onClose={() => setOpened(false)}
-        >
-          <form method="dialog">
-            <button type="submit" aria-label="閉じる">
-              <img src={rawUrl(meta.id)} alt={meta.name} />
-            </button>
-          </form>
-        </dialog>
+        <Suspense>
+          <ImageViewer meta={meta} onClose={() => setOpened(false)} />
+        </Suspense>
       )}
     </>
   );
@@ -138,36 +116,6 @@ const VideoFile: FC<FileProps> = ({ meta }) => {
     </div>
   );
 };
-
-const FileTypeIcon: FC<FileProps & { size: number }> = ({ meta, size }) => {
-  const icons = {
-    image: meta.isAnimatedImage ? IconLibraryPhoto : IconPhoto,
-    audio: IconFileMusic,
-    video: IconMovie,
-    pdf: IconFileTypePdf,
-    slide: IconPresentation,
-    file: IconFile,
-  };
-  const Icon = icons[fileType(meta.mime)];
-  return <Icon size={size} className="flex-none" />;
-};
-
-const FileDescription: FC<FileProps> = ({ meta }) => (
-  <div className="traq-file-description">
-    <a href={traqUrl(meta.id)}>
-      <FileTypeIcon meta={meta} size={36} />
-      <span className="min-w-0">
-        <span className="block truncate" title={meta.name} dir="ltr">
-          {meta.name}
-        </span>
-        <span className="traq-file-size">{formatFileSize(meta.size)}</span>
-      </span>
-    </a>
-    <a href={rawUrl(meta.id)} download={meta.name} aria-label={`${meta.name}をダウンロード`}>
-      <IconDownload size={24} />
-    </a>
-  </div>
-);
 
 // 引用の中では、本家と同じくサムネイルとファイル名だけを1行ずつ並べる。
 export const MessageFileSummary: FC<FilesProps> = ({ fileIds }) => {
