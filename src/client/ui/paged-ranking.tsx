@@ -12,14 +12,12 @@ type Props = {
   limit: number;
   offset: number;
   onMove: (offset: number) => void;
-  compare?: boolean;
-  rising?: boolean;
   people?: Query<PeopleView>;
   bare?: boolean;
   extra?: (row: Ranking['rows'][number]) => ComponentChildren;
 };
 
-export const PagedRanking = ({ query, limit, offset, onMove, compare, rising, people, bare, extra }: Props) => {
+export const PagedRanking = ({ query, limit, offset, onMove, people, bare, extra }: Props) => {
   const root = useFlip<HTMLDivElement>(query.data);
   return (
     <div ref={root}>
@@ -31,14 +29,7 @@ export const PagedRanking = ({ query, limit, offset, onMove, compare, rising, pe
             ) : (
               <ol class="rows rows-wide">
                 {ranking.rows.map((row) => (
-                  <Row
-                    key={row.target.id}
-                    row={row}
-                    max={ranking.max}
-                    compare={compare}
-                    rising={rising}
-                    people={people}
-                  >
+                  <Row key={row.target.id} row={row} max={ranking.max} rising={ranking.rising} people={people}>
                     {extra?.(row)}
                   </Row>
                 ))}

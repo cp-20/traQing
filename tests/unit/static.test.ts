@@ -85,7 +85,7 @@ test('動かすのは、配置を計算し直さないものだけにする', as
   const scripts = await read('src/client/**/*.{ts,tsx}');
   expect(find(scripts, /startViewTransition|viewTransitionName/)).toEqual([]);
   // 図の中で指しているものは、隙間で途切れないよう、use-pointed.tsの印だけで見せる。
-  expect(find(scripts, /setAttribute\('data-pointed'/).length).toBe(1);
+  expect(find(scripts, /'data-pointed'/).map((line) => line.split(':')[0])).toEqual(['src/client/lib/use-pointed.ts']);
 });
 
 test('使わなくなったアイコンを残さない', async () => {
@@ -124,6 +124,23 @@ test('地図の縦横比と、見出しと余白を、サーバーの配置の�
   const { label, padding, minWidth, minHeight } = mapFrame;
   expect(css).toContain(`inset: ${label}px ${padding}px ${padding}px;`);
   expect(css).toContain(`@container (width < ${minWidth}px) or (height < ${minHeight}px) {`);
+});
+
+test('ユーザーの図の寸法を、サーバーの配置の計算と揃える', async () => {
+  // 違っていると、顔どうしの上下の間隔が詰まって重なる。
+  const { skies } = await import('@/server/layout');
+  const css = await Bun.file('src/client/styles/lists.css').text();
+  const { width, height } = skies.wide;
+  expect(css).toMatch(new RegExp(`\\.sky \\{[^}]*aspect-ratio: ${width} / ${height};`));
+  expect(css).toMatch(new RegExp(`\\.sky \\{[^}]*height: ${skies.narrow(1).height}px;`));
+});
+
+test('e2eで、押したものが開くのを待たずに、キーやマウスを操作しない', async () => {
+  // 混んだ機械では、開く前に操作してしまい、たまに失敗する。間に開いたことの確認を挟む。
+  // 性能の計測では、押してからの応答そのものを測るので、待たなくてよい。
+  const files = (await read('tests/e2e/*.test.ts')).filter(([file]) => !file.endsWith('performance.test.ts'));
+  const hasty = /\.click\([^;]*\);\n\s*await page\.(?:mouse|keyboard)\.[^\n]*/g;
+  expect(files.flatMap(([file, text]) => [...text.matchAll(hasty)].map(([found]) => `${file}: ${found}`))).toEqual([]);
 });
 
 test('公開するファイルに、実際のデータの規模を書かない', async () => {

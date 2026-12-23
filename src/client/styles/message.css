@@ -31,8 +31,9 @@
   display: grid;
   grid-template-rows: 44px auto 24px;
   grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 14px 12px;
-  padding: 24px;
+  gap: 10px 12px;
+  /* 上は、顔の角にかぶせる王冠の分だけ広くする。 */
+  padding: 20px 20px 16px;
   font-size: 1rem;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -40,7 +41,7 @@
   contain: layout style;
 
   &[aria-hidden] {
-    height: 280px;
+    height: 264px;
   }
 }
 
@@ -164,8 +165,13 @@
   color: var(--secondary);
 
   /* 日時とチャンネル名の足元を揃え、アイコンはその文字の中央に合わせる。 */
-  > svg {
+  svg {
+    flex: none;
     translate: 0 calc((14px - 1cap) / 2);
+  }
+
+  .shortened-path svg {
+    margin-left: 6px;
   }
 
   > * {

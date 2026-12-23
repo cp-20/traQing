@@ -276,6 +276,28 @@ const topFromRaw = async (span: Span, bots: boolean): Promise<TopPosts> => {
   );
 };
 
+// 刻みごとに数えたもの。bucketは0から始まる番号、peopleはつけた人の数。
+export type Counted = { bucket: number; id: string; count: number; people: number };
+
+// 刻みごとの、スタンプごとの件数。originから数えて、mergedの数ずつを1つにまとめる。
+export const stampTrend = async (
+  span: SeriesSpan,
+  origin: number,
+  merged: number,
+  bots: boolean,
+): Promise<Counted[]> => {
+  const index = sql`((${bucketIndex[span.bucket](span.bucket === 'month' ? sql`month` : local)} - ${bucketNumber(span.bucket, origin)}::int) / ${merged}::int)`;
+  // 月ごとの集計には人の数がないので、件数で代える。
+  const rows: [number, string, number, number][] =
+    span.bucket === 'month'
+      ? await sql`SELECT ${index}, key, sum(count)::int, sum(count)::int FROM stats_monthly
+          WHERE kind = ${kinds.stamp}::int AND month >= ${isoDay(monthOf(span.start))} AND month < ${isoDay(nextMonth(monthOf(span.end - 1)))}
+          ${bots ? sql`` : sql`AND NOT is_bot`} GROUP BY 1, 2`.values()
+      : await sql`SELECT ${index}, stamp_id, count(*)::int, count(DISTINCT user_id)::int FROM message_stamps
+          WHERE ${during(span)} ${stampFilter({}, bots)} GROUP BY 1, 2`.values();
+  return rows.map(([bucket, id, count, people]) => ({ bucket, id, count, people }));
+};
+
 export type TopPeople = { users: string[]; size: number };
 
 // チャンネルやスタンプごとの、件数の多い人の上位と、全員の数。

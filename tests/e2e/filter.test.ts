@@ -115,6 +115,7 @@ test('好きな日付の範囲を選べる', async ({ page }) => {
   await expect(period(page)).toContainText('2026年12/1〜12/10');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await period(page).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(period(page)).toBeFocused();

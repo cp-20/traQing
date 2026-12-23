@@ -115,6 +115,7 @@ test('画像を拡大し、操作して、閉じられる', async ({ page }) => 
   await expect(image).toBeFocused();
 
   await image.click();
+  await expect(viewer).toBeVisible();
   await page.mouse.click(8, 450);
   await expect(page.locator('.viewer')).toHaveCount(0);
 });

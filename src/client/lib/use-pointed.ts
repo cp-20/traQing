@@ -23,12 +23,21 @@ class Pointer {
   }
 
   // 指しているものに印を付ける。見た目はこの印に付け、:hoverは使わない。隙間を通ったときにちらつくため。
+  // 同じもの (data-ofが同じ要素) がほかの場所にもあれば、それにも別の印を付ける。
   mark() {
-    const next = this.at === undefined ? null : this.root?.querySelector(`[data-at="${this.at}"]`);
-    for (const item of this.root?.querySelectorAll('[data-pointed]') ?? []) {
-      if (item !== next) item.removeAttribute('data-pointed');
+    const next = this.at === undefined ? null : this.root?.querySelector<HTMLElement>(`[data-at="${this.at}"]`);
+    const of = next?.dataset.of;
+    const same = of ? [...(this.root?.querySelectorAll(`[data-of="${CSS.escape(of)}"]`) ?? [])] : [];
+    this.put('data-pointed', next ? [next] : []);
+    this.put('data-linked', same.length > 1 ? same : []);
+    this.root?.toggleAttribute('data-linking', same.length > 1);
+  }
+
+  private put(name: string, items: Element[]) {
+    for (const item of this.root?.querySelectorAll(`[${name}]`) ?? []) {
+      if (!items.includes(item)) item.removeAttribute(name);
     }
-    next?.setAttribute('data-pointed', '');
+    for (const item of items) item.setAttribute(name, '');
   }
 }
 

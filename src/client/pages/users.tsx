@@ -1,13 +1,14 @@
-import type { MapKind } from '@/shared/types';
+import type { CrowdKind } from '@/shared/types';
 import { useHref, useTitle } from '../lib/app-context';
 import { navigate } from '../lib/navigation';
 import { targetPath } from '../lib/paths';
 import { useSearchState } from '../lib/use-search-state';
 import { Explorer } from '../ui/explorer';
 import { SearchBox } from '../ui/search';
+import { CrowdSky, SectionPlace } from '../ui/sky';
 import { type Option, Segmented } from '../ui/tabs';
 
-const choices: [Option<string> & { kind: MapKind }, ...(Option<string> & { kind: MapKind })[]] = [
+const choices: [Option<string> & { kind: CrowdKind }, ...(Option<string> & { kind: CrowdKind })[]] = [
   { value: 'posts', label: '投稿', icon: 'message', kind: 'poster' },
   { value: 'given', label: 'つけたスタンプ', short: 'つけた', icon: 'given', kind: 'giver' },
   { value: 'received', label: 'もらったスタンプ', short: 'もらった', icon: 'received', kind: 'receiver' },
@@ -32,7 +33,7 @@ const UsersPage = () => {
         />
         <SearchBox type="user" onSelect={(hit) => void navigate(href(targetPath(hit) ?? '/users'))} />
       </header>
-      <Explorer kind={kind} />
+      <Explorer kind={kind} figure={<CrowdSky kind={kind} />} place={(path) => <SectionPlace path={path} />} />
     </>
   );
 };

@@ -134,8 +134,13 @@ export const Post = ({ message, rank, count, stamp }: Props) => {
           <span class="sr-only">traQで開く</span>
           <Time at={time} />
           {message.editedAt && <Icon name="pencil" size={14} />}
-          {elsewhere && <ChannelName channel={message.channel} />}
-          <Icon name="external" size={14} />
+          {elsewhere && message.channel ? (
+            <ShortenedPath {...message.channel}>
+              <Icon name="external" size={14} />
+            </ShortenedPath>
+          ) : (
+            <Icon name="external" size={14} />
+          )}
         </a>
       </div>
       <span class="post-count" title={stamp ? `:${stamp.name}:` : 'スタンプの合計'}>

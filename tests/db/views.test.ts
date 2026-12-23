@@ -147,45 +147,59 @@ test('チャンネルの地図と順位を、選んだ階層の中だけに絞�
   await expect(async () => views.map({ ...options, under: 'ない' }, context)).toThrow();
 });
 
-test('ユーザーの地図は学年で分け、選んだ学年の中だけに絞れる', async () => {
+test('ユーザーの図は学年で分け、選んだ学年の中だけに絞れる', async () => {
   const options = { ...month, kind: 'poster' } as const;
-  const [map, all] = await Promise.all([
-    views.map(options, context),
+  const [crowd, all] = await Promise.all([
+    views.crowd(options, context),
     views.ranking({ ...options, limit: 100, offset: 0 }, context),
   ]);
-  const sections = new Map(map.nodes.map((node) => [node.path, node.nodes ?? []]));
-  expect([...sections.keys()].toSorted()).toEqual(['@23B', '@24B', 'Bot', 'その他']);
   const members = (name: string) =>
     (world.groups.find((group) => group.name === name)?.members ?? []).map(({ id }) => id).toSorted();
-  const ids = (nodes: MapNode[] = []) => nodes.map(({ user }) => user?.id ?? '');
-  for (const grade of ['23B', '24B']) {
-    expect(ids(sections.get(`@${grade}`)).toSorted()).toEqual(members(grade));
+  const ids = ({ sections }: typeof crowd) => sections.flatMap(({ people }) => people.map(({ user }) => user.id));
+  // 新しい学年から並べ、学年に入らない人とBotは最後に置く。
+  expect(crowd.sections.map(({ name }) => name)).toEqual(['@24B', '@23B', 'その他', 'Bot']);
+  for (const { name, people, count, previous } of crowd.sections) {
+    if (name.startsWith('@')) expect(people.map(({ user }) => user.id).toSorted()).toEqual(members(name.slice(1)));
+    const total = (key: 'count' | 'previous') => people.reduce((sum, person) => sum + (person[key] ?? 0), 0);
+    expect(count).toBe(total('count'));
+    // 前の期間にだけ投稿した人も、学年の増減に数える。
+    expect(previous ?? 0).toBeGreaterThanOrEqual(total('previous'));
   }
-  expect([...sections.values()].flatMap(ids).toSorted()).toEqual(all.rows.map(({ target }) => target.id).toSorted());
-  expect(map.count).toBe(all.total);
+  expect(ids(crowd).toSorted()).toEqual(all.rows.map(({ target }) => target.id).toSorted());
+  expect([crowd.path, crowd.count]).toEqual([null, all.total]);
 
   const [inside, listed] = await Promise.all([
-    views.map({ ...options, under: '@23b' }, context),
+    views.crowd({ ...options, under: '@23b' }, context),
     views.ranking({ ...options, under: '@23b', limit: 100, offset: 0 }, context),
   ]);
   expect(inside.path).toBe('@23B');
-  expect(ids(inside.nodes)).toEqual(listed.rows.map(({ target }) => target.id));
-  expect(ids(inside.nodes).toSorted()).toEqual(members('23B'));
+  expect(ids(inside)).toEqual(listed.rows.map(({ target }) => target.id));
+  expect(ids(inside).toSorted()).toEqual(members('23B'));
   const joined = await views.current({ kind: 'groups', under: '@23B', limit: 100, offset: 0 }, context);
   expect(joined.size).toBe(5);
-  await expect(async () => views.map({ ...options, under: '@99B' }, context)).toThrow(NotFound);
+  await expect(async () => views.crowd({ ...options, under: '@99B' }, context)).toThrow(NotFound);
 });
 
-test('スタンプの地図は、使われたスタンプを多い順に並べ、合計はすべてのスタンプを数える', async () => {
-  const options = { ...month, kind: 'stamp' } as const;
-  const [map, all] = await Promise.all([
-    views.map(options, context),
-    views.ranking({ ...options, limit: 100, offset: 0 }, context),
-  ]);
-  expect(map.nodes.map(({ stamp, count, previous }) => [stamp?.id, count, previous])).toEqual(
-    all.rows.map(({ target, count, previous }) => [target.id, count, previous]),
-  );
-  expect(map.count).toBe(all.total);
+test('スタンプの塔は、期間を31本までに区切り、高さは使われた数に比例する', async () => {
+  for (const period of ['24h', '7d', '30d', '90d', '2026', 'all']) {
+    const options = { period, bots: false };
+    const [trend, all] = await Promise.all([
+      views.trend(options, context),
+      views.ranking({ ...options, kind: 'stamp', limit: 100, offset: 0 }, context),
+    ]);
+    expect(trend.count).toBe(all.total);
+    expect(trend.columns.length).toBeWithin(1, 32);
+    const tallest = Math.max(...trend.columns.map(({ count }) => count));
+    trend.columns.forEach(({ start, end, count, stamps }, index) => {
+      expect(end).toBe(trend.columns[index + 1]?.start ?? end);
+      expect(end).toBeGreaterThan(start);
+      expect(stamps.length).toBeLessThanOrEqual(Math.max(1, Math.round((9 * count) / tallest)) * trend.across);
+      expect(stamps.reduce((sum, stamp) => sum + stamp.count, 0)).toBeLessThanOrEqual(count);
+      expect(stamps.length > 0).toBe(count > 0);
+    });
+    // 端数の日や月を除いても、描いた分の合計は全体を超えない。
+    expect(trend.columns.reduce((sum, { count }) => sum + count, 0)).toBeLessThanOrEqual(all.total);
+  }
 });
 
 test('よく話している人やつけている人は、同じ条件の順位に並ぶものの分だけを返す', async () => {

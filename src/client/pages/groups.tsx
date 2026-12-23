@@ -1,9 +1,9 @@
 import { useHref, useTitle } from '../lib/app-context';
 import { navigate } from '../lib/navigation';
-import { groupPath, targetPath } from '../lib/paths';
+import { targetPath } from '../lib/paths';
 import { useQuery } from '../lib/query';
 import { usePage, useSearchState } from '../lib/use-search-state';
-import { Cards } from '../ui/cards';
+import { Huddles } from '../ui/huddles';
 import { SearchBox } from '../ui/search';
 import { type Option, Segmented } from '../ui/tabs';
 
@@ -17,7 +17,7 @@ const sorts: Option<Sort>[] = [
 
 const GroupsPage = () => {
   const href = useHref();
-  const page = usePage(60);
+  const page = usePage(48);
   const { search, update } = useSearchState();
   const sort = sorts.find(({ value }) => value === search.get('sort'))?.value ?? 'new';
   const query = useQuery('groups', { sort, limit: page.limit, offset: page.offset });
@@ -34,7 +34,7 @@ const GroupsPage = () => {
         />
         <SearchBox type="group" onSelect={(hit) => void navigate(href(targetPath(hit) ?? '/groups'))} />
       </header>
-      <Cards query={query} {...page} nameOf={(name) => `@${name}`} hrefOf={({ name }) => href(groupPath(name))} />
+      <Huddles query={query} {...page} />
     </>
   );
 };

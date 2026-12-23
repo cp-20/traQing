@@ -58,7 +58,7 @@ const MessagesPage = () => {
         selected={name === undefined ? undefined : (stamp ?? { id: '', name })}
         onSelect={(next) => update({ stamp: next?.name, page: undefined })}
       />
-      <Posts query={query} count={page.limit} stamp={stamp} />
+      <Posts query={query} count={page.limit} />
       {query.data && <Pager size={query.data.size} {...page} />}
     </>
   );

@@ -8,11 +8,14 @@ import type {
   ActivityView,
   Box,
   Compared,
+  CrowdKind,
+  CrowdView,
   CurrentKind,
   Gathering,
   GatheringsView,
   Lifetime,
   LifetimeView,
+  MapKind,
   MapNode,
   MapView,
   MessageView,
@@ -24,7 +27,9 @@ import type {
   RankingRow,
   RawView,
   SearchHit,
+  Spot,
   Target,
+  TrendView,
   UserRef,
 } from '@/shared/types';
 import { listMetrics, metricLabels, type MetricSort } from './db/metrics';
@@ -43,11 +48,13 @@ import {
   sparklines,
   splitMonths,
   stampSeries,
+  stampTrend,
   topPeople,
   topPosts,
   totals,
 } from './db/stats';
-import { mapAspects, mapWidths, nest } from './layout';
+import { float, mapAspects, mapWidths, nest, skies } from './layout';
+import { standouts } from './standout';
 import { cached, dataState } from './state';
 import { channelRef, type Directory, getDirectory, groupRef } from './traq/directory';
 import { traq } from './traq/client';
@@ -154,6 +161,7 @@ const toRanking = (
     })),
     size: source.keys.length,
     total: source.total,
+    rising: false,
     max: source.counts[0] ?? 0,
   };
 };
@@ -258,6 +266,7 @@ const ranking = async (params: Params<'ranking'>): Promise<Ranking> => {
   if (rising) {
     const [first] = toRanking(type, sorted, before, { limit: 1 }, names).rows;
     result.max = first ? first.count - (first.previous ?? 0) : 0;
+    result.rising = true;
   }
   if (params.line) {
     const ids = result.rows.map((row) => row.target.id);
@@ -379,7 +388,12 @@ const activity = async (params: Params<'activity'>): Promise<ActivityView> => {
   };
 };
 
-const toPosts = async (source: { ids: string[]; counts: number[] }, page: Page, token: string): Promise<PostsView> => {
+const toPosts = async (
+  source: { ids: string[]; counts: number[] },
+  page: Page,
+  token: string,
+  stampId?: string,
+): Promise<PostsView> => {
   const { from, to } = pageOf(page);
   const rows = await Promise.all(
     source.ids.slice(from, to).map(async (id, index): Promise<PostRow | null> => {
@@ -388,7 +402,12 @@ const toPosts = async (source: { ids: string[]; counts: number[] }, page: Page, 
     }),
   );
   // 削除された投稿は順位だけを残して省く。
-  return { rows: rows.filter((row): row is PostRow => row !== null), size: source.ids.length };
+  const stamp = stampId === undefined ? undefined : (await getDirectory()).stamps.get(stampId);
+  return {
+    rows: rows.filter((row): row is PostRow => row !== null),
+    size: source.ids.length,
+    stamp: stamp ? { id: stamp.id, name: stamp.name } : null,
+  };
 };
 
 const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
@@ -446,64 +465,72 @@ const channelTree = (
 
 type MapTree = Omit<MapNode, 'wide' | 'narrow' | 'nodes'> & { nodes?: MapTree[] };
 
-// 1マスずつ描く数。残りは階層ごとに1マスにし、面積が全体の件数と合うようにする。顔とスタンプは、小さいと誰か分からない。
-const mapCells = { channel: 240, user: 160, stamp: 120 };
+type Item = Compared & { id: string };
+
+// 期間に数えたものを多い順に、続けて、前の期間にだけあったものを0件として並べる。
+// 前の期間にだけあったものも足さないと、まとめた増減が実際より大きく出る。
+const comparedItems = async (kind: MapKind | CrowdKind, range: Range, bots: boolean): Promise<Item[]> => {
+  if (!isRankingKind(kind)) {
+    const { keys, counts: sizes } = await current(kind);
+    return keys.map((id, index) => ({ id, count: sizes[index] ?? 0, previous: null }));
+  }
+  const [source, before] = await Promise.all([
+    counts(kind, range, bots),
+    range.previous && counts(kind, range.previous, bots),
+  ]);
+  const present = lookup(source);
+  const previous = before && lookup(before);
+  return [
+    ...source.keys.map((id, index) => ({
+      id,
+      count: source.counts[index] ?? 0,
+      previous: previous && (previous.get(id) ?? 0),
+    })),
+    ...(before?.keys ?? [])
+      .filter((id) => !present.has(id))
+      .map((id) => ({ id, count: 0, previous: previous?.get(id) ?? 0 })),
+  ];
+};
+
+const sumUp = (items: Compared[]): Compared => ({
+  count: items.reduce((sum, { count }) => sum + count, 0),
+  previous: items.some(({ previous }) => previous !== null)
+    ? items.reduce((sum, { previous }) => sum + (previous ?? 0), 0)
+    : null,
+});
+
+// 1マスずつ描く数。残りは階層ごとに1マスにし、面積が全体の件数と合うようにする。
+const mapCells = 240;
+
 const map = async (params: Params<'map'>): Promise<MapView> => {
   const { range, bots } = await resolve(params);
-  const { kind } = params;
-  const type = targetTypes[kind];
-  const cells = mapCells[type];
-  const [source, before, names, under] = await Promise.all([
-    isRankingKind(kind) ? counts(kind, range, bots) : current(kind),
-    isRankingKind(kind) && range.previous ? counts(kind, range.previous, bots) : null,
+  const [counted, names, under] = await Promise.all([
+    comparedItems(params.kind, range, bots),
     getDirectory(),
-    within(type, params.under),
+    within('channel', params.under),
   ]);
-  const pathOf = (id: string) => {
-    if (type === 'channel') return names.channels.get(id)?.path;
-    if (type === 'stamp') return names.stamps.get(id)?.name;
-    const user = names.users.get(id);
-    return user && `${names.sections.get(id)}/${user.name}`;
-  };
-  const previousOf = before && lookup(before);
-  const items = (keys: string[], countOf: (index: number) => number) =>
-    keys.flatMap((id, index) => {
-      const path = pathOf(id);
-      if (path === undefined || (under && !under.has(id))) return [];
-      return { id, path, count: countOf(index), previous: previousOf ? (previousOf.get(id) ?? 0) : null };
-    });
-  const present = items(source.keys, (index) => source.counts[index] ?? 0);
-  // 前の期間にだけ使われたものも足さないと、階層の増減が実際より大きく出る。
-  const counted = lookup(source);
-  const gone = before
-    ? items(
-        before.keys.filter((id) => !counted.has(id)),
-        () => 0,
-      )
-    : [];
-  const kept = present.slice(0, cells);
-  const tree = channelTree(under?.path ?? '', kept, [...present.slice(cells), ...gone]);
-  // 階層のないスタンプは、残りが1つの大きなマスになって、ほかを押しつぶす。
-  const nodes = type === 'stamp' ? tree.nodes.filter(({ rest }) => !rest) : tree.nodes;
+  const items = counted.flatMap(({ id, count, previous }) => {
+    const path = names.channels.get(id)?.path;
+    return path === undefined || (under && !under.has(id)) ? [] : [{ path, count, previous }];
+  });
+  const present = items.filter(({ count }) => count > 0);
+  const tree = channelTree(under?.path ?? '', present.slice(0, mapCells), [
+    ...present.slice(mapCells),
+    ...items.slice(present.length),
+  ]);
   const boxes = (shape: 'wide' | 'narrow') => {
     const places = new Map<MapTree, Box>();
-    nest(nodes, mapWidths[shape], mapWidths[shape] / mapAspects[shape], (node, box) => places.set(node, box));
+    nest(tree.nodes, mapWidths[shape], mapWidths[shape] / mapAspects[shape], (node, box) => places.set(node, box));
     return (node: MapTree) => places.get(node) ?? [0, 0, 0, 0];
   };
   const [wide, narrow] = [boxes('wide'), boxes('narrow')];
-  const ids = new Map(kept.map(({ id, path }) => [path, id]));
-  const picture = (path: string): Pick<MapNode, 'user' | 'stamp'> => {
-    const { ref } = target(type, ids.get(path) ?? '', names);
-    return ref && type !== 'channel' ? { [type]: ref } : {};
-  };
   const placed = (node: MapTree, parent: string): MapNode => {
     const { nodes: inner, ...rest } = node;
     // 間の階層を省いたときだけ、その名前も要る。
-    const skipped = type === 'channel' && parentOf(node.path) !== parent && node.path !== parent;
+    const skipped = parentOf(node.path) !== parent && node.path !== parent;
     return {
       ...rest,
       ...(skipped && { short: find(names.channelByPath(node.path)).short }),
-      ...(!inner && !node.rest && picture(node.path)),
       wide: wide(node),
       narrow: narrow(node),
       ...(inner && { nodes: inner.map((child) => placed(child, node.path)) }),
@@ -513,12 +540,128 @@ const map = async (params: Params<'map'>): Promise<MapView> => {
     path: under?.path ?? null,
     count: tree.count,
     previous: tree.previous,
-    nodes: nodes.map((node) => placed(node, under?.path ?? '')),
+    nodes: tree.nodes.map((node) => placed(node, under?.path ?? '')),
+  };
+};
+
+// 顔を描く人数。
+const crowdSize = 140;
+
+// 新しい学年から並べ、学部、修士、博士の順にする。学年に入らない人とBotは最後に置く。
+const sectionOrder = (name: string): [number, number] => {
+  const [, year, course = ''] = /^@(\d+)([A-Z])$/.exec(name) ?? [];
+  return year
+    ? ['B', 'M', 'D'].indexOf(course) < 0
+      ? [3, 0]
+      : ['BMD'.indexOf(course), -Number(year)]
+    : [name === 'Bot' ? 5 : 4, 0];
+};
+
+const crowd = async (params: Params<'crowd'>): Promise<CrowdView> => {
+  const { range, bots } = await resolve(params);
+  const [counted, names, under] = await Promise.all([
+    comparedItems(params.kind, range, bots),
+    getDirectory(),
+    within('user', params.under),
+  ]);
+  const items = counted.flatMap((item) => {
+    const user = names.users.get(item.id);
+    return !user || (under && !under.has(item.id)) ? [] : [{ ...item, user }];
+  });
+  const shown = new Set(items.filter(({ count }) => count > 0).slice(0, crowdSize));
+  const sections = [...Map.groupBy(items, ({ id }) => names.sections.get(id) ?? '')]
+    .map(([name, members]) => ({ name, members, people: members.filter((item) => shown.has(item)) }))
+    .filter(({ people }) => people.length > 0)
+    .sort((a, b) => {
+      const [[x, year], [y, other]] = [sectionOrder(a.name), sectionOrder(b.name)];
+      return x - y || year - other || a.name.localeCompare(b.name);
+    });
+  const values = sections.map(({ people }) =>
+    people.map(({ count, user }) => ({ value: count, letters: user.name.length + 1 })),
+  );
+  const wide = float(values, skies.wide);
+  const phone = skies.narrow(values.length);
+  const narrow = float(values, phone);
+  const none: Spot = [0, 0, 0, 0];
+  return {
+    path: under?.path ?? null,
+    ...sumUp(items),
+    width: phone.width,
+    sections: sections.map(({ name, members, people }, index) => {
+      const [across, tall] = [wide.columns[index], narrow.columns[index]];
+      return {
+        name,
+        ...sumUp(members),
+        rest: members.filter(({ count }) => count > 0).length - people.length,
+        wide: [across?.left ?? 0, across?.width ?? 0],
+        narrow: [tall?.left ?? 0, tall?.width ?? 0],
+        people: people.map(({ user, count, previous }, at) => ({
+          user,
+          count,
+          previous,
+          wide: across?.spots[at] ?? none,
+          narrow: tall?.spots[at] ?? none,
+        })),
+      };
+    }),
+    ticks: wide.ticks.map(({ value, at }, index) => ({ value, wide: at, narrow: narrow.ticks[index]?.at ?? at })),
+  };
+};
+
+// 塔を描く本数の上限と、いちばん高い塔の段数。
+const trendColumns = 31;
+const trendRows = 9;
+// 1つの塔にまとめる刻みの数。中途半端な日数や月数にはしない。
+const trendSteps = { hour: [1, 2, 3, 6, 12], day: [1, 2, 3, 7, 14, 28], month: [1, 2, 3, 6, 12] };
+
+const monthsBefore = (time: number, months: number) => {
+  const { year, month } = civil(dayOf(time));
+  return startOfDay(dayFrom(year, month - months, 1));
+};
+
+const trend = async (params: Params<'trend'>): Promise<TrendView> => {
+  const { range, bots } = await resolve(params);
+  const { bucket, ...span } = lineSpan(range);
+  const starts = bucketStarts({ ...span, bucket });
+  const merged = trendSteps[bucket].find((step) => starts.length / step <= trendColumns) ?? 12;
+  // 月は、1月から数えて区切る。ほかは最後の塔が短い期間にならないよう、端数を始まりの側で除く。
+  const ahead = bucket === 'month' ? (civil(dayOf(span.start)).month - 1) % merged : -(starts.length % merged);
+  const begins = starts.filter((_, index) => index + ahead >= 0 && (index === 0 || (index + ahead) % merged === 0));
+  const start = begins[0] ?? span.start;
+  const across = Math.max(1, Math.round(28 / begins.length));
+  const [rows, all, before, names] = await Promise.all([
+    cached(`trend:${bucket}:${span.start}-${span.end}:${bots}`, () =>
+      stampTrend({ ...span, bucket, start }, bucket === 'month' ? monthsBefore(start, ahead) : start, merged, bots),
+    ),
+    counts('stamp', range, bots),
+    range.previous && counts('stamp', range.previous, bots),
+    getDirectory(),
+  ]);
+  const known = rows.filter(({ id }) => names.stamps.has(id));
+  const towers = standouts(
+    known,
+    begins.length,
+    (total, most) => Math.max(1, Math.round((trendRows * total) / most)) * across,
+  );
+  return {
+    count: all.total,
+    previous: before && before.total,
+    bucket,
+    across,
+    columns: towers.map(({ count, items }, index) => ({
+      start: begins[index] ?? span.start,
+      end: begins[index + 1] ?? span.end,
+      count,
+      stamps: items.flatMap(({ id, count: used, times }) => {
+        const stamp = names.stamps.get(id);
+        return stamp ? [{ stamp: { id, name: stamp.name }, count: used, times: Math.round(times * 10) / 10 }] : [];
+      }),
+    })),
   };
 };
 
 // 人の集まりに、顔を添える。大勢いるときは、よく投稿している人を先にする。
-const gather = async <T extends { name: string; ids: string[] }>(rows: T[]) => {
+const gather = async <T extends { name: string; ids: string[] }>(rows: T[], limit: number) => {
   const [posts, names] = await Promise.all([counts('poster', allTime(), false), getDirectory()]);
   const used = lookup(posts);
   return rows.map(({ name, ids }): Gathering => ({
@@ -527,9 +670,12 @@ const gather = async <T extends { name: string; ids: string[] }>(rows: T[]) => {
     members: ids
       .toSorted((a, b) => (used.get(b) ?? 0) - (used.get(a) ?? 0) || (a < b ? -1 : 1))
       .flatMap((id) => names.users.get(id) ?? [])
-      .slice(0, facesShown),
+      .slice(0, limit),
   }));
 };
+
+// 輪に並べる人数。中央の1人と、6人と12人の輪になる。
+const ringSize = 19;
 
 const groups = async ({ sort, ...page }: Params<'groups'>, { me }: Context): Promise<GatheringsView> => {
   const names = await getDirectory();
@@ -543,7 +689,7 @@ const groups = async ({ sort, ...page }: Params<'groups'>, { me }: Context): Pro
   );
   const { from, to } = pageOf(page);
   const shown = listed.slice(from, to).map(({ name, members }) => ({ name, ids: members.map(({ id }) => id) }));
-  return { rows: await gather(shown), size: listed.length };
+  return { rows: await gather(shown, ringSize), size: listed.length };
 };
 
 // 番号だけが違うタグがこれだけあれば、1つにまとめる。まとめないと、同じ名前ばかりが何ページも続く。
@@ -569,7 +715,10 @@ const tags = async ({ sort, like, ...page }: Params<'tags'>, { me }: Context): P
   const { from, to } = pageOf(page);
   const names = shown.slice(from, to);
   const users = await taggedUsers(names);
-  const rows = await gather(names.map((name) => ({ name, ids: users.get(name) ?? [] })));
+  const rows = await gather(
+    names.map((name) => ({ name, ids: users.get(name) ?? [] })),
+    facesShown,
+  );
   return {
     rows: rows.map((row) => (similar(row.name) ? { ...row, similar: similar(row.name) } : row)),
     size: shown.length,
@@ -581,7 +730,7 @@ const cachedPosts = (range: Range, bots: boolean, scope: Scope) =>
 
 const posts = async (params: Params<'posts'>, { token }: Context): Promise<PostsView> => {
   const { range, bots, scope } = await resolve(params);
-  return toPosts(await cachedPosts(range, bots, scope), params, token);
+  return toPosts(await cachedPosts(range, bots, scope), params, token, scope.stamp);
 };
 
 const lifetimeOf = (source: Counts, id: string): Lifetime => {
@@ -712,7 +861,7 @@ const recapPosts = async ({ user, year, stamp }: Params<'recapPosts'>, { token }
   const source = await cached(`posts:${year}:${id}:${stampId ?? ''}`, () =>
     topPosts(range, true, { receiver: id, stamp: stampId }),
   );
-  return toPosts(source, { limit: 10 }, token);
+  return toPosts(source, { limit: 10 }, token, stampId);
 };
 
 const recapStamps = (id: string, year: number) =>
@@ -858,6 +1007,8 @@ export const views: { [N in QueryName]: (params: Params<N>, context: Context) =>
   activity: remembered('activity', activity),
   ranking,
   people: topUsers,
+  crowd,
+  trend,
   current: async (params) => {
     const type = targetTypes[params.kind];
     const [source, under] = await Promise.all([current(params.kind), within(type, params.under)]);
@@ -949,6 +1100,8 @@ export const warm = async () => {
       (kind) => () => ranking({ ...params, kind, line: true }),
     ),
     () => topUsers({ ...params, kind: 'channel' }),
+    () => trend(params),
+    () => trend({ ...params, period: 'all' }),
     ...[range, day].map((span) => () => cachedPosts(span, false, {})),
     ...(['poster', 'giver', 'receiver', 'channel', 'stampChannel', 'stamp'] as const).map(
       (kind) => () => counts(kind, allTime(), false),
