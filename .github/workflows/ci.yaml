@@ -1,0 +1,148 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # mainでは、リリースの途中で止めない。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+
+jobs:
+  verify:
+    name: 静的検査とユニットテスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: bun run verify
+
+  database:
+    name: データベースのテスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: ./.github/start-database.sh
+      - run: bun run test:db
+
+  image:
+    name: イメージのビルド
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          tags: traqing:ci
+          outputs: type=docker,dest=/tmp/image.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: /tmp/image.tar
+          retention-days: 3
+
+  # 公開するイメージそのものから取り出した実行ファイルを試す。
+  e2e:
+    name: e2e (${{ matrix.name }})
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: desktop 1/2, args: --project desktop --shard 1/2 }
+          - { name: desktop 2/2, args: --project desktop --shard 2/2 }
+          - { name: mobile, args: --project mobile }
+          - { name: 障害と性能, args: --project serial --no-deps }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: /tmp
+      - run: ./.github/extract-image.sh /tmp/image.tar
+      - run: ./.github/start-database.sh
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('bun.lock') }}
+      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: bun run test:e2e ${{ matrix.args }}
+        env:
+          E2E_APP: ./dist/traqing
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-${{ strategy.job-index }}
+          path: test-results
+          retention-days: 7
+
+  # ブランチの保護や自動マージは、この結果だけを見ればよい。
+  passed:
+    name: すべて成功
+    if: always()
+    needs: [verify, database, image, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+
+  release:
+    name: リリース
+    needs: passed
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/cp-20/traq-ing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - id: version
+        run: bun scripts/version.ts | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.version.outputs.next
+        with:
+          name: image
+          path: /tmp
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.version.outputs.next
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: テストを通ったイメージを公開する
+        if: steps.version.outputs.next
+        run: |
+          docker load --input /tmp/image.tar
+          for tag in "$VERSION" latest; do
+            docker tag traqing:ci "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
+          gh release create "$VERSION" --target "$GITHUB_SHA" --generate-notes
+        env:
+          VERSION: ${{ steps.version.outputs.next }}

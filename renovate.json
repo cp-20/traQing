@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "timezone": "Asia/Tokyo",
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "automerge": true,
+  "platformAutomerge": false,
+  "lockFileMaintenance": { "enabled": true, "automerge": true, "schedule": ["before 6am on monday"] },
+  "vulnerabilityAlerts": { "minimumReleaseAge": null },
+  "packageRules": [
+    {
+      "description": "Bunは、実行環境・イメージ・型定義のバージョンを揃える",
+      "matchPackageNames": ["bun", "oven/bun", "@types/bun", "bun-types"],
+      "groupName": "Bun"
+    },
+    {
+      "description": "利用者に届くものの大きな変更は、人が確かめてから取り込む",
+      "matchDepTypes": ["dependencies"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "本番のデータベースより新しいものでは試さない",
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "CIのスクリプトで使うPostgreSQL",
+      "managerFilePatterns": ["/^\\.github/.+\\.sh$/"],
+      "matchStrings": ["(?<depName>postgres):(?<currentValue>[\\w.-]+)"],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
