@@ -41,7 +41,7 @@ const UserPage = ({ params: { name = '' } }: PageProps) => {
             <Chips label="グループ" icon="group" items={user.data?.groups}>
               {(group) => (
                 <a key={group.id} class="chip" href={href(groupPath(group.name))}>
-                  <span class="text-clip">{group.name}</span>
+                  <span class="text-clip">@{group.name}</span>
                 </a>
               )}
             </Chips>

@@ -70,7 +70,7 @@ for (const width of [1440, 1280, 390]) {
               for (let node = walker.nextNode(); node; node = walker.nextNode()) {
                 const parent = node.parentElement;
                 if (!node.textContent?.trim() || !parent?.checkVisibility({ opacityProperty: true })) continue;
-                if (parent.closest('.sr-only, .map-view, .tooltip, .tip, .digit, .face')) continue;
+                if (parent.closest('.sr-only, .map-view, .tooltip, .tip, .digit')) continue;
                 const range = document.createRange();
                 range.selectNodeContents(node);
                 const { left, right } = range.getBoundingClientRect();

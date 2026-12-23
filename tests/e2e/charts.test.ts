@@ -63,22 +63,60 @@ test('図の表示は、端のマスを指しても画面からはみ出さな�
   }
 });
 
-test('ユーザーの顔の大きさは件数の順で、押すとその人の画面へ移る', async ({ page }) => {
-  await open(page, '/users?period=all');
-  const faces = page.locator('.face');
-  const widths = await faces.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().width));
-  expect(widths.length).toBeGreaterThan(5);
-  expect(widths).toEqual(widths.toSorted((a, b) => b - a));
-  // 円がつぶれていないこと。
-  const ratios = await faces.evaluateAll((items) =>
-    items.map((item) => item.getBoundingClientRect().width / item.getBoundingClientRect().height),
-  );
-  expect(ratios.every((ratio) => Math.abs(ratio - 1) < 0.02)).toBe(true);
+test('ユーザーは学年ごとに顔を敷き詰め、押すとその人へ、学年を押すと中へ入る', async ({ page }) => {
+  await open(page, '/users?period=all&bots=1');
+  const faces = page.locator('.map-cell[data-picture="user"]');
+  await expect(faces).toHaveCount(14);
+  // 区画の広さは、中の人の件数の合計に比例する。
+  const names = await page.locator('.map-roots > .map-group > .map-label > span:first-child').allTextContents();
+  expect(names.toSorted()).toEqual(['@23B', '@24B', 'Bot', 'その他']);
+  // 顔は、切り抜いてもゆがまない。
+  const fits = await faces
+    .locator('.avatar')
+    .evaluateAll((images) =>
+      images.map((image) => [
+        getComputedStyle(image).objectFit,
+        image.clientWidth === image.parentElement?.clientWidth,
+      ]),
+    );
+  for (const fit of fits) expect(fit).toEqual(['cover', true]);
   await faces.first().hover();
-  await expect(page.locator('.crowd-faces .tip')).toContainText(/\d/);
+  await expect(page.locator('.area-map .tip')).toContainText(/\d/);
+
+  await page.locator('.map-label', { hasText: '@23B' }).locator('span').first().click();
+  await expect(page).toHaveURL((url) => url.searchParams.get('in') === '@23B');
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  await expect(faces).toHaveCount(5);
+  await expect(page.locator('.rows .row')).toHaveCount(5);
+  // 学年そのものの画面へも行ける。
+  await expect(page.locator('.crumbs [aria-current]')).toHaveAttribute('href', /^\/groups\/23B/);
   const href = await faces.first().getAttribute('href');
   await faces.first().click();
   await expect(page).toHaveURL(href ?? '');
+});
+
+test('スタンプは多いほど広いマスに描き、順位にはよくつけている人の顔を添える', async ({ page }) => {
+  await open(page, '/stamps?period=all');
+  const cells = page.locator('.map-cell[data-picture="stamp"]');
+  await expect(cells).toHaveCount(14);
+  const areas = await cells.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().width * item.getBoundingClientRect().height),
+  );
+  for (const [index, area] of areas.entries()) expect(area).toBeLessThan((areas[index - 1] ?? Infinity) * 1.02);
+  // 絵は切り抜かず、マスからはみ出さない。
+  const outside = await cells.evaluateAll(
+    (items) =>
+      items.filter((item) => {
+        const cell = item.getBoundingClientRect();
+        const image = item.querySelector('img')?.getBoundingClientRect() ?? new DOMRect();
+        return image.top < cell.top || image.bottom > cell.bottom || image.width < 8;
+      }).length,
+  );
+  expect(outside).toBe(0);
+  await expect(page.locator('.rows .row-people .avatar').first()).toBeVisible();
+  await page.getByRole('radio', { name: '新しい' }).check();
+  await expect(page).toHaveURL(/by=new/);
+  await expect(page.locator('.stamp-wall a')).toHaveCount(14);
 });
 
 test('図の隙間を通っても、指しているものの印と値が消えない', async ({ page }) => {
@@ -124,7 +162,7 @@ test('チャンネルの地図は、増減を色で分け、押すとそのチ�
   });
   expect(colors.up).not.toBe(colors.down);
   await cell.hover();
-  await expect(page.locator('.channel-map .tip')).toContainText('#');
+  await expect(page.locator('.area-map .tip')).toContainText('#');
   const href = await cell.getAttribute('href');
   await cell.click();
   await expect(page).toHaveURL(href ?? '');
@@ -199,10 +237,24 @@ test('並び順を変えると、件数の伸びた順になる', async ({ page 
 
 test('タグを押すと、ついている人が分かる', async ({ page }) => {
   await open(page, '/tags');
-  await page.locator('.tag-cloud a', { hasText: 'Rust' }).click();
+  await page.locator('.card', { hasText: 'Rust' }).click();
   await expect(page.locator('.members')).toContainText('@alice');
+  await expect(page.locator('.card[aria-current]')).toHaveText(/Rust/);
   await page.getByRole('button', { name: '閉じる' }).click();
   await expect(page.locator('.members')).toHaveCount(0);
+});
+
+test('番号だけが違うタグは1枚にまとめ、押すと中のタグを並べる', async ({ page }) => {
+  await open(page, '/tags');
+  const similar = page.locator('.card', { hasText: 'チーム' });
+  await expect(similar).toHaveCount(1);
+  await expect(similar).toContainText('ほか12種類');
+  await similar.click();
+  await expect(similar).toHaveCount(13);
+  await page.getByRole('link', { name: 'すべてのタグ' }).click();
+  await expect(similar).toHaveCount(1);
+  await page.getByRole('radio', { name: '自分' }).check();
+  await expect(similar).toHaveCount(12);
 });
 
 test('曜日と時刻の図は、件数を棒の高さで表す', async ({ page }) => {

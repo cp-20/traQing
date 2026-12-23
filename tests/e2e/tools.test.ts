@@ -127,7 +127,7 @@ test('ユーザーの画面で、集計するものを切り替えられる', as
 
 test('グループの画面から、参加者の画面へ移れる', async ({ page }) => {
   await open(page, '/groups');
-  await page.locator('.group-card', { hasText: 'SysAd' }).first().click();
+  await page.locator('.card', { hasText: '@SysAd' }).first().click();
   await expect(page).toHaveURL('/groups/SysAd');
   await page.locator('main a', { hasText: '@Bob' }).first().click();
   await expect(page).toHaveURL('/users/Bob');

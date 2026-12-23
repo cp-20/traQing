@@ -29,6 +29,8 @@ const areas = [
 for (const width of [1280, 360]) {
   for (const { path, name: area, outside } of areas) {
     test(`${area} でキーボードで選んだものの枠が、欠けずに見える (幅${width}px)`, async ({ page }) => {
+      // 部品の数だけ画面を撮るので、混んだ機械では既定の30秒に収まらない。
+      test.slow();
       await page.setViewportSize({ width, height: 900 });
       await open(page, path);
       await page.waitForLoadState('networkidle');

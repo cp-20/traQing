@@ -173,11 +173,17 @@ export const createWorld = ({
     isUnicode: false,
     hasThumbnail: true,
   }));
-  const group = (index: number, name: string, members: number[], createdAt = now - 100 * DAY): UserGroup => ({
+  const group = (
+    index: number,
+    name: string,
+    members: number[],
+    createdAt = now - 100 * DAY,
+    type = '',
+  ): UserGroup => ({
     id: idOf('group', index),
     name,
     description: `${name}のグループ`,
-    type: '',
+    type,
     icon: '',
     members: members.map((member) => ({ id: idOf('user', member), role: '' })),
     createdAt: time(createdAt),
@@ -187,8 +193,10 @@ export const createWorld = ({
   const groups = [
     group(0, 'SysAd', [0, 1, 2, 3]),
     group(1, 'graphics', [4, 5]),
-    group(2, '23B', [0, 5, 6, 7, 8]),
-    // 行事のたびに作るため、1人が100個以上のグループに入っていることがある。
+    // 学年のグループ。1人は1つにだけ入り、Botと、どの学年にも入っていない人がいる。
+    group(2, '23B', [0, 5, 6, 7, 8], now - 300 * DAY, 'grade'),
+    group(43, '24B', [1, 2, 3, 4], now - 200 * DAY, 'grade'),
+    // 行事のたびに作るため、1人がたくさんのグループに入っていることがある。
     ...Array.from({ length: 40 }, (_, index) =>
       group(3 + index, `hackathon_チーム${index + 1}`, [0], now - (90 - index) * DAY),
     ),
@@ -318,8 +326,10 @@ export const createWorld = ({
     stamps,
     groups,
     tags: new Map([
-      [idOf('user', 0), ['アルゴリズム', 'Rust']],
-      [idOf('user', 1), ['Rust']],
+      // 番号だけが違うタグは、いくらでも増える。全角の番号も混ざる。
+      [idOf('user', 0), ['アルゴリズム', 'Rust', ...Array.from({ length: 12 }, (_, index) => `チーム${index + 1}`)]],
+      [idOf('user', 1), ['Rust', 'チーム３', '2026年']],
+      [idOf('user', 2), ['2025年', 'チーム5']],
     ]),
     subscribers: new Map(
       channels.map((channel, index) => [

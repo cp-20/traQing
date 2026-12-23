@@ -10,13 +10,12 @@ const ProxyImage = ({ kind, name, alt, size, eager }: ImageProps) => {
   const { imageOrigin } = useApp();
   const url = (width: number) =>
     `${imageOrigin}/${kind === 'avatar' ? 'icon' : kind}/${encodeURIComponent(name)}?format=webp&width=${width}&height=${width}`;
-  const single = pixels(size);
-  const double = pixels(size * 2);
   return (
     <img
       class={kind}
-      src={url(single)}
-      srcset={single === double ? undefined : `${url(single)} 1x, ${url(double)} 2x`}
+      src={url(pixels(size))}
+      // 省くと、同じ要素を使い回したときに空の値が残り、直接開いたときと食い違う。
+      srcset={`${url(pixels(size))} 1x, ${url(pixels(size * 2))} 2x`}
       alt={alt}
       width={size}
       height={size}

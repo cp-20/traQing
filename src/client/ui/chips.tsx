@@ -8,7 +8,7 @@ const limit = 4;
 
 type Props<T> = { label: string; icon: IconName; items: T[] | undefined; children: (item: T) => VNode };
 
-// 100個を超えて並ぶこともあるので、1行に収まる数だけを出し、残りは押されてから見せる。
+// とても多く並ぶこともあるので、1行に収まる数だけを出し、残りは押されてから見せる。
 // 狭い画面では1行に1つか2つしか並ばないので、名前と数だけを出す。
 export const Chips = <T,>({ label, icon, items = [], children }: Props<T>) => {
   const [open, setOpen] = useState(false);

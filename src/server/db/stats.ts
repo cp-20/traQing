@@ -1,4 +1,5 @@
 import type { Bucket } from '@/shared/period';
+import type { PeopleKind } from '@/shared/queries';
 import { isoDay, startOfDay } from '@/shared/time';
 import type { Fragment } from './client';
 import { sql } from './client';
@@ -277,9 +278,9 @@ const topFromRaw = async (span: Span, bots: boolean): Promise<TopPosts> => {
 
 export type TopPeople = { users: string[]; size: number };
 
-// チャンネルごとの、件数の多い人の上位と、全員の数。
+// チャンネルやスタンプごとの、件数の多い人の上位と、全員の数。
 export const topPeople = async (
-  kind: 'channel' | 'stampChannel',
+  kind: PeopleKind,
   span: Span,
   bots: boolean,
   { stamp }: Pick<Scope, 'stamp'>,
@@ -289,17 +290,18 @@ export const topPeople = async (
   if (ids.length === 0) return new Map();
   const [table, filter] =
     kind === 'channel' ? [sql`messages`, postFilter({}, bots)] : [sql`message_stamps`, stampFilter({ stamp }, bots)];
+  const key = keyColumns[kind];
   const rows: [string, string, number][] = await sql`
-    SELECT channel_id, user_id, size FROM (
-      SELECT channel_id, user_id, (count(*) OVER (PARTITION BY channel_id))::int AS size,
-        row_number() OVER (PARTITION BY channel_id ORDER BY count(*) DESC, user_id) AS place
-      FROM ${table} WHERE channel_id = ANY(${sql.array(ids, 'uuid')}) AND ${during(span)} ${filter} GROUP BY 1, 2
-    ) AS people WHERE place <= ${limit} ORDER BY channel_id, place`.values();
+    SELECT key, user_id, size FROM (
+      SELECT ${key} AS key, user_id, (count(*) OVER (PARTITION BY ${key}))::int AS size,
+        row_number() OVER (PARTITION BY ${key} ORDER BY count(*) DESC, user_id) AS place
+      FROM ${table} WHERE ${key} = ANY(${sql.array(ids, 'uuid')}) AND ${during(span)} ${filter} GROUP BY 1, 2
+    ) AS people WHERE place <= ${limit} ORDER BY key, place`.values();
   const result = new Map<string, TopPeople>();
-  for (const [channel, user, size] of rows) {
-    const people = result.get(channel) ?? { users: [], size };
+  for (const [id, user, size] of rows) {
+    const people = result.get(id) ?? { users: [], size };
     people.users.push(user);
-    result.set(channel, people);
+    result.set(id, people);
   }
   return result;
 };

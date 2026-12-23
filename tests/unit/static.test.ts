@@ -104,24 +104,23 @@ test('チャンネル名の一部だけを、画面ごとに切り出さない',
 
 test('量を、色の濃さだけで表さない', async () => {
   // 濃さの違いは、隣と比べないと読み取れない。量は長さか面積で表し、濃さは添えるだけにする。
-  // --share: 棒の高さ。--heat: 地図の増減 (件数は面積)。--size: 名前の文字の大きさ。--level: 1年を眺める暦。
+  // --share: 棒の高さ。--heat: 地図の増減 (件数は面積)。--level: 1年を眺める暦。
   const files = await read('src/client/**/*.css');
   const shaded = files.flatMap(([, text]) => [
     ...text.matchAll(/color-mix\([^;]*var\(--[\w-]+\) (?:calc\([^;]*?)?var\(--([\w-]+)/g),
   ]);
-  expect(shaded.map(([, name]) => name).toSorted()).toEqual(['heat', 'level', 'share', 'size']);
+  expect(shaded.map(([, name]) => name).toSorted()).toEqual(['heat', 'level', 'share']);
 });
 
-test('図の縦横比と、地図の見出しと余白を、サーバーの配置の計算と揃える', async () => {
-  // 違っていると、円がつぶれ、面積が件数と合わなくなる。
-  const { mapFrame, shapes } = await import('@/server/layout');
+test('地図の縦横比と、見出しと余白を、サーバーの配置の計算と揃える', async () => {
+  // 違っていると、面積が件数と合わなくなる。
+  const { mapAspects, mapFrame } = await import('@/server/layout');
   const css = await Bun.file('src/client/styles/lists.css').text();
   const ratios = (selector: string) =>
     [...css.matchAll(new RegExp(`\\.${selector} \\{[^}]*?aspect-ratio: ([\\d.]+)`, 'g'))].map(([, value]) =>
       Number(value),
     );
-  expect(ratios('crowd-faces')).toEqual([shapes.crowd.wide, shapes.crowd.narrow]);
-  expect(ratios('map-roots')).toEqual([shapes.map.wide, shapes.map.narrow]);
+  expect(ratios('map-roots')).toEqual([mapAspects.wide, mapAspects.narrow]);
   const { label, padding, minWidth, minHeight } = mapFrame;
   expect(css).toContain(`inset: ${label}px ${padding}px ${padding}px;`);
   expect(css).toContain(`@container (width < ${minWidth}px) or (height < ${minHeight}px) {`);

@@ -14,11 +14,12 @@ const GroupPage = ({ params: { name = '' } }: PageProps) => {
   const group = useQuery('group', { name });
   const { data } = group;
   useCanonical(data && [data.group.name]);
-  useTitle(data?.group.name ?? name);
+  const title = `@${data?.group.name ?? name}`;
+  useTitle(title);
   return (
     <Existing query={group} title="グループが見つかりません">
       <header id="page-header" class="page-header">
-        <h1>{data?.group.name ?? name}</h1>
+        <h1>{title}</h1>
         <p class="lead">{data ? data.description : <span class="bone" style={{ width: 240, height: 16 }} />}</p>
       </header>
       {/* 順位の行数は、人数が分かるまで決まらない。先に出すと、下にあるものの位置が後からずれる。 */}

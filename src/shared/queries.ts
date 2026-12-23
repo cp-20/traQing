@@ -2,13 +2,14 @@ import type { Filter } from './filter';
 import type { RecapComparison, RecapView } from './recap';
 import type {
   ActivityView,
-  ChannelMap,
   ChannelView,
   LifetimeView,
   CurrentKind,
-  GroupsView,
+  GatheringsView,
   GroupView,
   LinkView,
+  MapKind,
+  MapView,
   Me,
   MessageView,
   PeopleView,
@@ -28,7 +29,7 @@ import type {
 
 type Period = { period: string; bots: boolean };
 type Page = { limit?: number; offset?: number };
-// チャンネルを並べるとき、この階層とその下だけに絞る。
+// 地図で選んだ階層だけに絞る。チャンネルはその下のすべて、ユーザーは学年。
 type Under = { under?: string };
 // 対象はURLに出る名前で指定する。画面は名前の解決を待たずに、必要な問い合わせを同時に始められる。
 export type ScopeParams = {
@@ -39,6 +40,9 @@ export type ScopeParams = {
   receiver?: string;
   group?: string;
 };
+
+// 使っている人の顔を添えられるもの。
+export type PeopleKind = 'channel' | 'stampChannel' | 'stamp';
 
 export type RawKind = 'messages' | 'stamps';
 // /api/messagesと/api/stampsが受け取る条件。外部のスクリプトも使うため、1.xから変えていない。
@@ -66,23 +70,25 @@ export type Queries = {
   overview: { params: Period; result: OverviewView };
   activity: { params: Period & Pick<ScopeParams, 'user' | 'channel' | 'stamp'>; result: ActivityView };
   ranking: {
-    params: Period & ScopeParams & Under & Page & { kind: RankingKind; line?: boolean; sort?: Sort; places?: boolean };
+    params: Period & ScopeParams & Under & Page & { kind: RankingKind; line?: boolean; sort?: Sort };
     result: Ranking;
   };
-  // 引数はrankingと揃える。同じ順位に並ぶチャンネルの分だけを返す。
+  // 引数はrankingと揃える。同じ順位に並ぶものの分だけを返す。
   people: {
-    params: Period & Pick<ScopeParams, 'stamp'> & Under & Page & { kind: 'channel' | 'stampChannel'; sort?: Sort };
+    params: Period & Pick<ScopeParams, 'stamp'> & Under & Page & { kind: PeopleKind; sort?: Sort };
     result: PeopleView;
   };
-  current: { params: Under & Page & { kind: CurrentKind; places?: boolean }; result: Ranking };
-  channelMap: { params: Period & Under & { kind: 'channel' | 'stampChannel' | 'subscribers' }; result: ChannelMap };
+  current: { params: Under & Page & { kind: CurrentKind }; result: Ranking };
+  map: { params: Period & Under & { kind: MapKind }; result: MapView };
   posts: { params: Period & Omit<ScopeParams, 'group' | 'user'> & Page; result: PostsView };
   user: { params: { name: string }; result: UserView };
   channel: { params: { name: string }; result: ChannelView };
   stamp: { params: { name: string }; result: StampView };
   lifetime: { params: Pick<ScopeParams, 'user' | 'channel' | 'stamp'>; result: LifetimeView };
   group: { params: { name: string }; result: GroupView };
-  groups: { params: Page & { sort: 'mine' | 'new' | 'size' }; result: GroupsView };
+  groups: { params: Page & { sort: 'mine' | 'new' | 'size' }; result: GatheringsView };
+  // likeは、番号だけが違うタグ (tagPatternが同じもの) だけに絞る。
+  tags: { params: Page & { sort: 'size' | 'mine'; like?: string }; result: GatheringsView };
   tagged: { params: { name: string }; result: UserRef[] };
   message: { params: { id: string }; result: MessageView | null };
   link: { params: { url: string }; result: LinkView | null };

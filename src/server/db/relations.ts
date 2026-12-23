@@ -21,9 +21,14 @@ export const countCurrent = async (kind: CurrentKind): Promise<Counts> => {
   };
 };
 
-export const taggedUsers = async (name: string): Promise<string[]> => {
-  const rows: [string][] = await sql`SELECT user_id::text FROM tags WHERE name = ${name}`.values();
-  return rows.map(([id]) => id);
+// タグごとの、付いている人。
+export const taggedUsers = async (names: string[]): Promise<Map<string, string[]>> => {
+  const result = new Map(names.map((name): [string, string[]] => [name, []]));
+  if (names.length === 0) return result;
+  const rows: [string, string][] = await sql`
+    SELECT name, user_id::text FROM tags WHERE name = ANY(${sql.array(names, 'text')})`.values();
+  for (const [name, id] of rows) result.get(name)?.push(id);
+  return result;
 };
 
 export const userTags = async (userId: string): Promise<string[]> => {

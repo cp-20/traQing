@@ -1,29 +1,8 @@
 import { expect, test } from 'bun:test';
-import { mapFrame, nest, packCircles, squarify } from '@/server/layout';
+import { mapFrame, nest, squarify, squarifyWithRest } from '@/server/layout';
 import type { Box } from '@/shared/types';
 
 const values = Array.from({ length: 50 }, (_, index) => Math.round(2000 / (index + 1)) + 20);
-
-test('円は、領域からはみ出さず、互いに重ならず、大きい順に置く', () => {
-  for (const aspect of [2.9, 0.95]) {
-    const boxes = packCircles(values, aspect);
-    expect(boxes).toHaveLength(values.length);
-    // 割合を、横がaspect、縦が1の座標に戻す。
-    const circles = boxes.map(([x, y, width, height]) => {
-      const r = (width / 200) * aspect;
-      expect(Math.abs(r - height / 200)).toBeLessThan(0.001);
-      return { x: (x / 100) * aspect + r, y: y / 100 + r, r };
-    });
-    for (const [index, { x, y, r }] of circles.entries()) {
-      expect(Math.min(x - r, y - r, aspect - x - r, 1 - y - r)).toBeGreaterThan(-0.002);
-      for (const other of circles.slice(0, index))
-        expect(Math.hypot(x - other.x, y - other.y)).toBeGreaterThan(r + other.r - 0.002);
-      expect(r).toBeLessThanOrEqual((circles[index - 1]?.r ?? Infinity) + 0.0001);
-    }
-    // 小さい人の顔も見分けられる大きさを保つ。
-    expect(Math.min(...circles.map(({ r }) => r)) / (circles[0]?.r ?? 1)).toBeGreaterThan(0.15);
-  }
-});
 
 test('長方形は、面積が値に比例し、隙間なく領域を埋める', () => {
   const total = values.reduce((sum, value) => sum + value, 0);
@@ -34,6 +13,26 @@ test('長方形は、面積が値に比例し、隙間なく領域を埋める',
       expect(Math.max(x + width, y + height)).toBeLessThan(100.1);
     });
     expect(boxes.reduce((sum, [, , width, height]) => sum + width * height, 0) / 10_000).toBeCloseTo(1, 2);
+  }
+});
+
+test('まとめた残りがどれだけ多くても、ほかのマスを細くつぶさず、残りを右下の隅に置く', () => {
+  const counts = values.slice(0, 24);
+  const listed = counts.reduce((sum, value) => sum + value, 0);
+  for (const aspect of [2.4, 1, 0.66]) {
+    for (const share of [0.01, 0.05, 0.2, 0.5, 0.9]) {
+      const rest = (listed * share) / (1 - share);
+      const boxes = squarifyWithRest(counts, rest, aspect);
+      expect(boxes).toHaveLength(counts.length + 1);
+      boxes.forEach(([, , width, height], index) => {
+        expect(Math.abs((width * height) / 10_000 - (counts[index] ?? rest) / (listed + rest))).toBeLessThan(0.002);
+        const ratio = (width * aspect) / height;
+        if (index < counts.length) expect(Math.max(ratio, 1 / ratio)).toBeLessThan(5);
+      });
+      const [x, y, width, height] = boxes.at(-1) ?? [0, 0, 0, 0];
+      expect(Math.abs(x + width - 100)).toBeLessThan(0.1);
+      expect(Math.abs(y + height - 100)).toBeLessThan(0.1);
+    }
   }
 });
 
@@ -75,8 +74,6 @@ test('入れ子の長方形は、見出しの高さを除いた範囲の縦横�
 });
 
 test('並べるものがないときや1つだけのときも、計算できる', () => {
-  expect(packCircles([], 2)).toEqual([]);
-  expect(packCircles([5], 2)).toEqual([[25, 0, 50, 100]]);
   expect(squarify([], 2)).toEqual([]);
   expect(squarify([0, 0], 2)).toEqual([
     [0, 0, 0, 0],

@@ -86,7 +86,7 @@ test('画面の中で移動したときも、結果を待たずに次の画面�
   await expect(page).toHaveURL('/stamps?period=2026-04&bots=1', { timeout: 500 });
   await expect(page.locator('main h1').first()).toHaveText('スタンプ', { timeout: 500 });
   await expect(page.locator(busy).first()).toBeVisible();
-  await expect(page.locator('.stamp-wall strong').first()).toBeVisible();
+  await expect(page.locator('.map-cell').first()).toBeVisible();
 });
 
 test('一部のデータだけ取得できないときは、そこにだけ知らせを出し、やり直せる', async ({ page }) => {

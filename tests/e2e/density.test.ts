@@ -9,7 +9,7 @@ test('所属グループが多くても、新しい順に一部だけを出し�
   await open(page, '/users/alice');
   const chips = page.locator('.profile .chip[href^="/groups/"]');
   await expect(chips).toHaveCount(4);
-  await expect(chips.first()).toHaveText('hackathon_チーム40');
+  await expect(chips.first()).toHaveText('@hackathon_チーム40');
   // 1行に収め、グラフを見出しのすぐ下に置く。
   expect(new Set(await chips.evaluateAll((items) => items.map((item) => (item as HTMLElement).offsetTop))).size).toBe(
     1,
@@ -18,7 +18,7 @@ test('所属グループが多くても、新しい順に一部だけを出し�
 
   await page.getByRole('button', { name: 'グループ42件をすべて表示' }).click();
   await expect(chips).toHaveCount(42);
-  await expect(chips.last()).toHaveText('23B');
+  await expect(chips.last()).toHaveText('@23B');
   await page.getByRole('button', { name: '折りたたむ' }).click();
   await expect(chips).toHaveCount(4);
   expect(log.problems).toEqual([]);
@@ -176,6 +176,43 @@ test('チャンネルの順位には、よく話している人の顔を、名�
   await open(page, '/users/alice');
   await expect(page.locator('.shortened-path').first()).toBeVisible();
   await expect(page.locator('.row-people')).toHaveCount(0);
+});
+
+test('グループとタグの札は、低く揃えて詰め、名前と顔が枠からはみ出さない', async ({ page }) => {
+  for (const [width, height] of [
+    [1440, 80],
+    [700, 52],
+    [360, 52],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/groups?sort=size', '/tags']) {
+      await open(page, path);
+      const cards = await page.locator('.card').evaluateAll((items) =>
+        items.map((item) => {
+          const card = item.getBoundingClientRect();
+          const parts = [...item.querySelectorAll('strong, .faces > span, .card-more')]
+            .map((part) => part.getBoundingClientRect())
+            .filter((part) => part.width > 0);
+          const [name, ...faces] = parts;
+          return {
+            height: card.height,
+            inside: parts.every((part) => part.left >= card.left + 12 && part.right <= card.right - 12),
+            // 名前と顔は、重ならない。
+            apart: faces.every((face) => face.top >= (name?.bottom ?? 0) || face.left >= (name?.right ?? 0)),
+          };
+        }),
+      );
+      expect(cards.length).toBeGreaterThan(4);
+      for (const card of cards)
+        expect({ path, width, ...card }).toEqual({ path, width, height, inside: true, apart: true });
+    }
+  }
+  // traQと同じく、グループの名前は@から始める。
+  await open(page, '/groups');
+  const names = await page.locator('.card strong').allTextContents();
+  expect(names.filter((name) => !name.startsWith('@'))).toEqual([]);
+  await open(page, '/groups/SysAd');
+  await expect(page.locator('main h1')).toHaveText('@SysAd');
 });
 
 test('検索の候補は、幅が足りていれば略さず、種類が違っても名前の左端を揃える', async ({ page }) => {

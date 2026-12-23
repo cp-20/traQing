@@ -41,7 +41,7 @@ test('画面の見出しに使う内容は、重い集計を待たずに返す',
     ]);
     const [user, channel, stamp, group] = (await Promise.race([headers, Bun.sleep(3000)])) ?? [];
     expect(user?.groups.map(({ name }) => name).slice(0, 2)).toEqual(['hackathon_チーム40', 'hackathon_チーム39']);
-    expect(user?.tags.toSorted()).toEqual(['Rust', 'アルゴリズム']);
+    expect(user?.tags.toSorted()).toEqual((world.tags.get(idOf('user', 0)) ?? []).toSorted());
     expect([channel?.channel.path, stamp?.creator?.name, group?.members.length]).toEqual([
       'gps/times/alice',
       expect.any(String),
@@ -94,7 +94,7 @@ test('チャンネルの地図は、どの階層でも、件数と増減が中�
   // 終わった20日間と、その前の20日間。途中の期間だと、前の期間も途中までで比べる。
   const days = (from: number, to: number) => `${dayAgo(from)}..${dayAgo(to)}`;
   const options = { period: days(25, 6), bots: true, kind: 'channel' } as const;
-  const map = await views.channelMap(options, context);
+  const map = await views.map(options, context);
   const [{ size, rows }, before] = await Promise.all([
     views.ranking({ ...options, limit: 100, offset: 0 }, context),
     views.ranking({ ...options, period: days(45, 26), limit: 100, offset: 0 }, context),
@@ -127,7 +127,7 @@ test('チャンネルの地図は、どの階層でも、件数と増減が中�
   expect([map.path, map.count, map.previous]).toEqual([null, inside('', rows), inside('', before.rows)]);
   expect(new Set(leaves).size).toBe(size);
   // 通知している人の数には、比べる相手がない。
-  const subscribers = await views.channelMap({ ...month, kind: 'subscribers' }, context);
+  const subscribers = await views.map({ ...month, kind: 'subscribers' }, context);
   expect(subscribers.nodes.every(({ previous }) => previous === null)).toBe(true);
 });
 
@@ -137,22 +137,63 @@ test('チャンネルの地図と順位を、選んだ階層の中だけに絞�
   const paths = ({ rows }: typeof all) =>
     rows.map(({ target }) => (target.type === 'channel' ? target.ref?.path : undefined));
   // 名前は大文字と小文字を区別しない。
-  const map = await views.channelMap({ ...options, under: 'GPS' }, context);
+  const map = await views.map({ ...options, under: 'GPS' }, context);
   const ranking = await views.ranking({ ...options, under: 'GPS', limit: 100, offset: 0 }, context);
   expect(map.path).toBe('gps');
   expect(paths(ranking)).toEqual(paths(all).filter((path) => `${path}/`.startsWith('gps/')));
   expect(map.count).toBe(ranking.rows.reduce((total, { count }) => total + count, 0));
   const subscribers = await views.current({ kind: 'subscribers', under: 'gps', limit: 100, offset: 0 }, context);
   expect(paths(subscribers).every((path) => path?.startsWith('gps'))).toBe(true);
-  await expect(async () => views.channelMap({ ...options, under: 'ない' }, context)).toThrow();
+  await expect(async () => views.map({ ...options, under: 'ない' }, context)).toThrow();
 });
 
-test('よく話している人は、同じ条件の順位に並ぶチャンネルの分だけを返す', async () => {
-  for (const kind of ['channel', 'stampChannel'] as const)
+test('ユーザーの地図は学年で分け、選んだ学年の中だけに絞れる', async () => {
+  const options = { ...month, kind: 'poster' } as const;
+  const [map, all] = await Promise.all([
+    views.map(options, context),
+    views.ranking({ ...options, limit: 100, offset: 0 }, context),
+  ]);
+  const sections = new Map(map.nodes.map((node) => [node.path, node.nodes ?? []]));
+  expect([...sections.keys()].toSorted()).toEqual(['@23B', '@24B', 'Bot', 'その他']);
+  const members = (name: string) =>
+    (world.groups.find((group) => group.name === name)?.members ?? []).map(({ id }) => id).toSorted();
+  const ids = (nodes: MapNode[] = []) => nodes.map(({ user }) => user?.id ?? '');
+  for (const grade of ['23B', '24B']) {
+    expect(ids(sections.get(`@${grade}`)).toSorted()).toEqual(members(grade));
+  }
+  expect([...sections.values()].flatMap(ids).toSorted()).toEqual(all.rows.map(({ target }) => target.id).toSorted());
+  expect(map.count).toBe(all.total);
+
+  const [inside, listed] = await Promise.all([
+    views.map({ ...options, under: '@23b' }, context),
+    views.ranking({ ...options, under: '@23b', limit: 100, offset: 0 }, context),
+  ]);
+  expect(inside.path).toBe('@23B');
+  expect(ids(inside.nodes)).toEqual(listed.rows.map(({ target }) => target.id));
+  expect(ids(inside.nodes).toSorted()).toEqual(members('23B'));
+  const joined = await views.current({ kind: 'groups', under: '@23B', limit: 100, offset: 0 }, context);
+  expect(joined.size).toBe(5);
+  await expect(async () => views.map({ ...options, under: '@99B' }, context)).toThrow(NotFound);
+});
+
+test('スタンプの地図は、使われたスタンプを多い順に並べ、合計はすべてのスタンプを数える', async () => {
+  const options = { ...month, kind: 'stamp' } as const;
+  const [map, all] = await Promise.all([
+    views.map(options, context),
+    views.ranking({ ...options, limit: 100, offset: 0 }, context),
+  ]);
+  expect(map.nodes.map(({ stamp, count, previous }) => [stamp?.id, count, previous])).toEqual(
+    all.rows.map(({ target, count, previous }) => [target.id, count, previous]),
+  );
+  expect(map.count).toBe(all.total);
+});
+
+test('よく話している人やつけている人は、同じ条件の順位に並ぶものの分だけを返す', async () => {
+  for (const kind of ['channel', 'stampChannel', 'stamp'] as const)
     for (const more of [
       {},
       { sort: 'rise' },
-      { under: 'gps' },
+      ...(kind === 'stamp' ? [] : [{ under: 'gps' }]),
       ...(kind === 'stampChannel' ? [{ stamp: 'iine' }] : []),
     ] as const) {
       const params = { ...month, kind, limit: 3, offset: 1, ...more };
@@ -167,7 +208,7 @@ test('よく話している人は、同じ条件の順位に並ぶチャンネ�
 });
 
 test('地図で間の階層を省いたマスには、省いた階層の略した名前を添える', async () => {
-  const map = await views.channelMap({ period: 'all', bots: true, kind: 'channel' }, context);
+  const map = await views.map({ period: 'all', bots: true, kind: 'channel' }, context);
   const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
   const check = (nodes: MapNode[], parent: string): number =>
     nodes.reduce((found, node) => {
@@ -189,6 +230,38 @@ test('グループは、新しい順・大きい順・自分の入っている�
   const joined = world.groups.filter(({ members }) => members.some(({ id }) => id === idOf('user', 0)));
   expect(mine.size).toBe(joined.length);
   expect(mine.rows.every(({ members, count }) => members.length <= count)).toBe(true);
+});
+
+test('タグは、番号だけが違うものを1つにまとめ、開くとすべて並べる', async () => {
+  const list = (more: { sort?: 'size' | 'mine'; like?: string }) =>
+    views.tags({ sort: 'size', limit: 100, offset: 0, ...more }, context);
+  const all = await list({});
+  const names = all.rows.map(({ name }) => name);
+  // 数が少ないうち (「2025年」と「2026年」) は、まとめない。
+  expect(names.toSorted()).toEqual(['2025年', '2026年', 'Rust', 'アルゴリズム', 'チーム5'].toSorted());
+  expect(all.size).toBe(5);
+  expect(all.rows.map(({ similar }) => similar).filter(Boolean)).toEqual([12]);
+  // 全角の番号も、同じ種類とみなす。
+  const similar = await list({ like: 'チーム５' });
+  expect(similar.size).toBe(13);
+  expect(similar.rows.map(({ name }) => name)).toContain('チーム３');
+  expect(similar.rows.every((row) => row.similar === undefined)).toBe(true);
+  // 人数が同じなら、番号の順に並べる。
+  const numbers = similar.rows.map(({ name, count }) => [-count, Number(name.normalize('NFKC').replace(/\D/g, ''))]);
+  expect(numbers).toEqual(numbers.toSorted(([a = 0, b = 0], [c = 0, d = 0]) => a - c || b - d));
+  const mine = await list({ sort: 'mine' });
+  expect(mine.rows.map(({ name }) => name).toSorted()).toEqual((world.tags.get(idOf('user', 0)) ?? []).toSorted());
+  expect(mine.rows.find(({ name }) => name === 'Rust')).toMatchObject({ count: 2 });
+});
+
+test('人の集まりには、よく投稿している人の顔を先に並べる', async () => {
+  const posts = await views.ranking({ period: 'all', bots: false, kind: 'poster', limit: 100, offset: 0 }, context);
+  const order = posts.rows.map(({ target }) => target.id);
+  const { rows } = await views.groups({ sort: 'size', limit: 5, offset: 0 }, context);
+  for (const { members } of rows) {
+    const places = members.map(({ id }) => order.indexOf(id));
+    expect(places).toEqual(places.toSorted((a, b) => a - b));
+  }
 });
 
 test('タグのついている人を求める', async () => {

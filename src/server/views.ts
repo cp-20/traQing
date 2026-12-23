@@ -1,4 +1,5 @@
 import { defaultFilter } from '@/shared/filter';
+import { isRankingKind, tagPattern, targetTypes } from '@/shared/kinds';
 import { bucketStarts, type Period, parsePeriod, type Range, resolvePeriod } from '@/shared/period';
 import { filterParams, type Params, type QueryName, queryKey, type Result, type ScopeParams } from '@/shared/queries';
 import type { RatioRow, RecapComparison, RecapTotals, RecapView } from '@/shared/recap';
@@ -6,16 +7,16 @@ import { civil, dayFrom, dayOf, startOfDay } from '@/shared/time';
 import type {
   ActivityView,
   Box,
-  ChannelMap,
   Compared,
   CurrentKind,
+  Gathering,
+  GatheringsView,
   Lifetime,
-  GroupsView,
   LifetimeView,
   MapNode,
+  MapView,
   MessageView,
   PeopleView,
-  Placed,
   PostRow,
   PostsView,
   Ranking,
@@ -46,7 +47,7 @@ import {
   topPosts,
   totals,
 } from './db/stats';
-import { mapWidths, nest, packCircles, shapes } from './layout';
+import { mapAspects, mapWidths, nest } from './layout';
 import { cached, dataState } from './state';
 import { channelRef, type Directory, getDirectory, groupRef } from './traq/directory';
 import { traq } from './traq/client';
@@ -109,15 +110,6 @@ const target = (type: Target['type'], id: string, names: Directory): Target => {
   }
   return { type: 'tag', id, ref: { name: id } };
 };
-
-const targetTypes = {
-  poster: 'user',
-  giver: 'user',
-  receiver: 'user',
-  channel: 'channel',
-  stampChannel: 'channel',
-  stamp: 'stamp',
-} as const satisfies Record<RankingKind, Target['type']>;
 
 const previousCounts = new WeakMap<Counts, Map<string, number>>();
 const lookup = (source: Counts) => {
@@ -196,14 +188,6 @@ const newestStamps = (source: Counts, names: Directory): Counts => {
   );
 };
 
-const place = (layout: (aspect: number) => Box[], { wide, narrow }: { wide: number; narrow: number }): Placed[] => {
-  const tall = layout(narrow);
-  return layout(wide).map((box, index): Placed => ({ wide: box, narrow: tall[index] ?? box }));
-};
-
-const crowdPlaces = (rows: RankingRow[], value: (row: RankingRow) => number) =>
-  rows.length === 0 ? [] : place((aspect) => packCircles(rows.map(value), aspect), shapes.crowd);
-
 const seriesSpan = (range: Range): SeriesSpan => ({
   start: range.start,
   end: range.end,
@@ -235,12 +219,14 @@ const shrink = (line: number[]) => {
   return result;
 };
 
-const emptyRow: RankingRow = { target: { type: 'user', id: '', ref: null }, rank: 0, count: 0, previous: 0 };
-
-// 指定したチャンネルと、その下の階層のすべて。
-const within = async (name: string | undefined) => {
+// 指定したチャンネルとその下の階層のすべてか、ユーザーの学年。
+const within = async (type: Target['type'], name: string | undefined) => {
   if (name === undefined) return undefined;
   const names = await getDirectory();
+  if (type !== 'channel') {
+    const path = find(names.sectionByName(name));
+    return { path, has: (id: string) => names.sections.get(id) === path };
+  }
   const { path } = find(names.channelByPath(name));
   return {
     path,
@@ -252,12 +238,13 @@ const within = async (name: string | undefined) => {
 };
 
 const ranking = async (params: Params<'ranking'>): Promise<Ranking> => {
+  const type = targetTypes[params.kind];
   const { range, bots, scope, members } = await resolve(params);
   const [source, before, names, under] = await Promise.all([
     counts(params.kind, range, bots, scope),
     range.previous ? counts(params.kind, range.previous, bots, scope) : null,
     getDirectory(),
-    within(params.under),
+    within(type, params.under),
   ]);
   const scopes = [members, under].filter((scope) => scope !== undefined);
   const visible = scopes.length > 0 ? only(source, (key) => scopes.every((scope) => scope.has(key))) : source;
@@ -267,10 +254,11 @@ const ranking = async (params: Params<'ranking'>): Promise<Ranking> => {
     : params.sort === 'new' && params.kind === 'stamp'
       ? newestStamps(visible, names)
       : visible;
-  const result = toRanking(targetTypes[params.kind], sorted, before, params, names);
-  const riseOf = (row: RankingRow) => row.count - (row.previous ?? 0);
-  if (rising) result.max = riseOf(toRanking('user', sorted, before, { limit: 1 }, names).rows[0] ?? emptyRow);
-  if (params.places) result.places = crowdPlaces(result.rows, rising ? riseOf : (row) => row.count);
+  const result = toRanking(type, sorted, before, params, names);
+  if (rising) {
+    const [first] = toRanking(type, sorted, before, { limit: 1 }, names).rows;
+    result.max = first ? first.count - (first.previous ?? 0) : 0;
+  }
   if (params.line) {
     const ids = result.rows.map((row) => row.target.id);
     const lines = await cached(`lines:${params.kind}:${range.start}-${range.end}:${bots}:${ids}`, () =>
@@ -286,8 +274,8 @@ const ranking = async (params: Params<'ranking'>): Promise<Ranking> => {
 // 顔を並べる人数。
 const facesShown = 7;
 
-// 順位に並ぶチャンネルで、よく話している人。長い期間では順位より重いので、別に届ける。
-const people = async (params: Params<'people'>): Promise<PeopleView> => {
+// 順位に並ぶチャンネルでよく話している人と、スタンプをよくつけている人。長い期間では順位より重いので、別に届ける。
+const topUsers = async (params: Params<'people'>): Promise<PeopleView> => {
   const [{ range, bots, scope }, { rows }, names] = await Promise.all([
     resolve(params),
     ranking(params),
@@ -447,7 +435,7 @@ const channelTree = (
     });
     if (own && own.count > 0) nodes.push({ path, ...own });
     nodes.sort((a, b) => b.count - a.count);
-    // まとめた残りは、大きくても主役ではないので最後に置く。
+    // まとめた残りは、大きくても主役ではないので最後にする。
     if (rest.size > 0) nodes.push({ path, count: rest.count, previous: rest.previous, rest: rest.size });
     for (const node of nodes) add(total, node);
     if (rest.size === 0) add(total, rest);
@@ -458,23 +446,31 @@ const channelTree = (
 
 type MapTree = Omit<MapNode, 'wide' | 'narrow' | 'nodes'> & { nodes?: MapTree[] };
 
-// 階層の中に、よく使われているチャンネルを敷き詰める。残りは階層ごとに1マスにし、面積が全体の件数と合うようにする。
-const mapCells = 240;
-const channelMap = async (params: Params<'channelMap'>): Promise<ChannelMap> => {
+// 1マスずつ描く数。残りは階層ごとに1マスにし、面積が全体の件数と合うようにする。顔とスタンプは、小さいと誰か分からない。
+const mapCells = { channel: 240, user: 160, stamp: 120 };
+const map = async (params: Params<'map'>): Promise<MapView> => {
   const { range, bots } = await resolve(params);
   const { kind } = params;
+  const type = targetTypes[kind];
+  const cells = mapCells[type];
   const [source, before, names, under] = await Promise.all([
-    kind === 'subscribers' ? current(kind) : counts(kind, range, bots),
-    kind !== 'subscribers' && range.previous ? counts(kind, range.previous, bots) : null,
+    isRankingKind(kind) ? counts(kind, range, bots) : current(kind),
+    isRankingKind(kind) && range.previous ? counts(kind, range.previous, bots) : null,
     getDirectory(),
-    within(params.under),
+    within(type, params.under),
   ]);
+  const pathOf = (id: string) => {
+    if (type === 'channel') return names.channels.get(id)?.path;
+    if (type === 'stamp') return names.stamps.get(id)?.name;
+    const user = names.users.get(id);
+    return user && `${names.sections.get(id)}/${user.name}`;
+  };
   const previousOf = before && lookup(before);
   const items = (keys: string[], countOf: (index: number) => number) =>
     keys.flatMap((id, index) => {
-      const path = names.channels.get(id)?.path;
+      const path = pathOf(id);
       if (path === undefined || (under && !under.has(id))) return [];
-      return { path, count: countOf(index), previous: previousOf ? (previousOf.get(id) ?? 0) : null };
+      return { id, path, count: countOf(index), previous: previousOf ? (previousOf.get(id) ?? 0) : null };
     });
   const present = items(source.keys, (index) => source.counts[index] ?? 0);
   // 前の期間にだけ使われたものも足さないと、階層の増減が実際より大きく出る。
@@ -485,29 +481,57 @@ const channelMap = async (params: Params<'channelMap'>): Promise<ChannelMap> => 
         () => 0,
       )
     : [];
-  const { nodes, ...total } = channelTree(under?.path ?? '', present.slice(0, mapCells), [
-    ...present.slice(mapCells),
-    ...gone,
-  ]);
+  const kept = present.slice(0, cells);
+  const tree = channelTree(under?.path ?? '', kept, [...present.slice(cells), ...gone]);
+  // 階層のないスタンプは、残りが1つの大きなマスになって、ほかを押しつぶす。
+  const nodes = type === 'stamp' ? tree.nodes.filter(({ rest }) => !rest) : tree.nodes;
   const boxes = (shape: 'wide' | 'narrow') => {
     const places = new Map<MapTree, Box>();
-    nest(nodes, mapWidths[shape], mapWidths[shape] / shapes.map[shape], (tree, box) => places.set(tree, box));
-    return (tree: MapTree) => places.get(tree) ?? [0, 0, 0, 0];
+    nest(nodes, mapWidths[shape], mapWidths[shape] / mapAspects[shape], (node, box) => places.set(node, box));
+    return (node: MapTree) => places.get(node) ?? [0, 0, 0, 0];
   };
   const [wide, narrow] = [boxes('wide'), boxes('narrow')];
-  const placed = ({ nodes: inner, ...node }: MapTree, tree: MapTree, parent: string): MapNode => ({
-    ...node,
+  const ids = new Map(kept.map(({ id, path }) => [path, id]));
+  const picture = (path: string): Pick<MapNode, 'user' | 'stamp'> => {
+    const { ref } = target(type, ids.get(path) ?? '', names);
+    return ref && type !== 'channel' ? { [type]: ref } : {};
+  };
+  const placed = (node: MapTree, parent: string): MapNode => {
+    const { nodes: inner, ...rest } = node;
     // 間の階層を省いたときだけ、その名前も要る。
-    ...(parentOf(node.path) !== parent &&
-      node.path !== parent && { short: find(names.channelByPath(node.path)).short }),
-    wide: wide(tree),
-    narrow: narrow(tree),
-    ...(inner && { nodes: inner.map((child) => placed(child, child, node.path)) }),
-  });
-  return { path: under?.path ?? null, ...total, nodes: nodes.map((node) => placed(node, node, under?.path ?? '')) };
+    const skipped = type === 'channel' && parentOf(node.path) !== parent && node.path !== parent;
+    return {
+      ...rest,
+      ...(skipped && { short: find(names.channelByPath(node.path)).short }),
+      ...(!inner && !node.rest && picture(node.path)),
+      wide: wide(node),
+      narrow: narrow(node),
+      ...(inner && { nodes: inner.map((child) => placed(child, node.path)) }),
+    };
+  };
+  return {
+    path: under?.path ?? null,
+    count: tree.count,
+    previous: tree.previous,
+    nodes: nodes.map((node) => placed(node, under?.path ?? '')),
+  };
 };
 
-const groups = async ({ sort, ...page }: Params<'groups'>, { me }: Context): Promise<GroupsView> => {
+// 人の集まりに、顔を添える。大勢いるときは、よく投稿している人を先にする。
+const gather = async <T extends { name: string; ids: string[] }>(rows: T[]) => {
+  const [posts, names] = await Promise.all([counts('poster', allTime(), false), getDirectory()]);
+  const used = lookup(posts);
+  return rows.map(({ name, ids }): Gathering => ({
+    name,
+    count: ids.length,
+    members: ids
+      .toSorted((a, b) => (used.get(b) ?? 0) - (used.get(a) ?? 0) || (a < b ? -1 : 1))
+      .flatMap((id) => names.users.get(id) ?? [])
+      .slice(0, facesShown),
+  }));
+};
+
+const groups = async ({ sort, ...page }: Params<'groups'>, { me }: Context): Promise<GatheringsView> => {
   const names = await getDirectory();
   const listed = [...names.groups.values()].filter(
     (group) => sort !== 'mine' || group.members.some((member) => member.id === me.id),
@@ -518,13 +542,37 @@ const groups = async ({ sort, ...page }: Params<'groups'>, { me }: Context): Pro
       : b.createdAt.localeCompare(a.createdAt),
   );
   const { from, to } = pageOf(page);
+  const shown = listed.slice(from, to).map(({ name, members }) => ({ name, ids: members.map(({ id }) => id) }));
+  return { rows: await gather(shown), size: listed.length };
+};
+
+// 番号だけが違うタグがこれだけあれば、1つにまとめる。まとめないと、同じ名前ばかりが何ページも続く。
+const similarTags = 10;
+// 番号違いのタグは、2の次に10ではなく3が来るように並べる。
+const byNumber = new Intl.Collator('ja', { numeric: true });
+
+const tags = async ({ sort, like, ...page }: Params<'tags'>, { me }: Context): Promise<GatheringsView> => {
+  const [{ keys, counts }, mine] = await Promise.all([current('tags'), sort === 'mine' ? myTags(me.id) : null]);
+  const listed = mine ? keys.filter((name) => mine.includes(name)) : keys;
+  const groups = Map.groupBy(listed, tagPattern);
+  // 自分のタグは少ないので、まとめずに並べる。
+  const similar = (name: string) => {
+    const size = like || mine ? 0 : (groups.get(tagPattern(name))?.length ?? 0);
+    return size >= similarTags ? size - 1 : 0;
+  };
+  const sizes = new Map(like ? keys.map((name, index) => [name, counts[index] ?? 0]) : []);
+  const shown = like
+    ? (groups.get(tagPattern(like)) ?? []).toSorted(
+        (a, b) => (sizes.get(b) ?? 0) - (sizes.get(a) ?? 0) || byNumber.compare(a, b),
+      )
+    : listed.filter((name) => !similar(name) || groups.get(tagPattern(name))?.[0] === name);
+  const { from, to } = pageOf(page);
+  const names = shown.slice(from, to);
+  const users = await taggedUsers(names);
+  const rows = await gather(names.map((name) => ({ name, ids: users.get(name) ?? [] })));
   return {
-    rows: listed.slice(from, to).map((group) => ({
-      group: groupRef(group),
-      count: group.members.length,
-      members: group.members.slice(0, facesShown).flatMap(({ id }) => names.users.get(id) ?? []),
-    })),
-    size: listed.length,
+    rows: rows.map((row) => (similar(row.name) ? { ...row, similar: similar(row.name) } : row)),
+    size: shown.length,
   };
 };
 
@@ -543,6 +591,7 @@ const lifetimeOf = (source: Counts, id: string): Lifetime => {
 
 const allTime = () => resolvePeriod('all' as Period, dataState());
 const current = (kind: CurrentKind) => cached(`current:${kind}`, () => countCurrent(kind));
+const myTags = (id: string) => cached(`tags:${id}`, () => userTags(id));
 
 const search = async ({ q, type, limit = 8 }: Params<'search'>): Promise<SearchHit[]> => {
   const names = await getDirectory();
@@ -808,22 +857,13 @@ export const views: { [N in QueryName]: (params: Params<N>, context: Context) =>
   overview: remembered('overview', overviewView),
   activity: remembered('activity', activity),
   ranking,
-  people,
+  people: topUsers,
   current: async (params) => {
-    const type = {
-      members: 'group',
-      groups: 'user',
-      taggedUsers: 'user',
-      tags: 'tag',
-      subscribers: 'channel',
-    } as const;
-    const [source, under] = await Promise.all([current(params.kind), within(params.under)]);
-    const visible = under ? only(source, under.has) : source;
-    const result = toRanking(type[params.kind], visible, null, params, await getDirectory());
-    if (params.places) result.places = crowdPlaces(result.rows, (row) => row.count);
-    return result;
+    const type = targetTypes[params.kind];
+    const [source, under] = await Promise.all([current(params.kind), within(type, params.under)]);
+    return toRanking(type, under ? only(source, under.has) : source, null, params, await getDirectory());
   },
-  channelMap: remembered('channelMap', channelMap),
+  map: remembered('map', map),
   posts,
   user: async ({ name }) => {
     const names = await getDirectory();
@@ -834,7 +874,7 @@ export const views: { [N in QueryName]: (params: Params<N>, context: Context) =>
         .filter((group) => group.members.some((member) => member.id === user.id))
         .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
         .map(groupRef),
-      tags: await cached(`tags:${user.id}`, () => userTags(user.id)),
+      tags: await myTags(user.id),
     };
   },
   channel: async ({ name }) => {
@@ -873,9 +913,12 @@ export const views: { [N in QueryName]: (params: Params<N>, context: Context) =>
   },
   lifetime,
   groups,
+  tags,
   tagged: async ({ name }) => {
-    const [ids, names] = await Promise.all([taggedUsers(name), getDirectory()]);
-    return ids.flatMap((id) => names.users.get(id) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+    const [users, names] = await Promise.all([taggedUsers([name]), getDirectory()]);
+    return (users.get(name) ?? [])
+      .flatMap((id) => names.users.get(id) ?? [])
+      .sort((a, b) => a.name.localeCompare(b.name));
   },
   message: async ({ id }, { token }): Promise<MessageView | null> => getMessageView(id, token),
   link: ({ url }, { token }) => getLink(url, token),
@@ -905,16 +948,16 @@ export const warm = async () => {
     ...(['poster', 'channel', 'stamp', 'giver', 'receiver', 'stampChannel'] as const).map(
       (kind) => () => ranking({ ...params, kind, line: true }),
     ),
-    () => people({ ...params, kind: 'channel' }),
+    () => topUsers({ ...params, kind: 'channel' }),
     ...[range, day].map((span) => () => cachedPosts(span, false, {})),
     ...(['poster', 'giver', 'receiver', 'channel', 'stampChannel', 'stamp'] as const).map(
       (kind) => () => counts(kind, allTime(), false),
     ),
     // 全期間の顔は、数え直すのに1〜2秒かかる。
-    ...(['channel', 'stampChannel'] as const).map(
-      (kind) => () => people({ ...params, kind, period: 'all', limit: 50 }),
+    ...(['channel', 'stampChannel', 'stamp'] as const).map(
+      (kind) => () => topUsers({ ...params, kind, period: 'all', limit: 50 }),
     ),
-    () => people({ ...params, kind: 'channel', period: 'all' }),
+    () => topUsers({ ...params, kind: 'channel', period: 'all' }),
     () => current('subscribers'),
     // 振り返りは、年が明けてからも前の年がよく開かれる。
     ...[0, 1].map((ago) => () => usualStamps(civil(dayOf(dataState().syncedAt)).year - ago)),
