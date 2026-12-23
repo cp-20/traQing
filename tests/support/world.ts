@@ -290,11 +290,13 @@ export const createWorld = ({
     const stamp = stampOf(1, stampNames.length - 1, createdAt + index * 1000);
     history.push(message(0, channelPaths.length - 1, createdAt, `進捗 ${index}`, [stamp]));
   }
+  const today = Math.floor((now + 9 * HOUR) / DAY) * DAY - 9 * HOUR;
   while (history.length < size) {
-    const createdAt = Math.floor(now - (random() * days + 0.05) * DAY);
     // 深夜の投稿を減らし、時刻による偏りを作る。
-    const hour = new Date(createdAt + 9 * HOUR).getUTCHours();
-    if (hour < 8 && random() < 0.8) continue;
+    // 投稿した人やチャンネルまで現在の時刻で変わると、時間帯によって落ちるテストができる。変わるのは日付だけにする。
+    const hour = random() < 0.1 ? random() * 8 : 8 + random() * 16;
+    const time = Math.floor(today - below(days) * DAY + hour * HOUR);
+    const createdAt = time > now - HOUR ? time - DAY : time;
     const fromBot = random() < 0.2;
     const user = fromBot ? 12 + below(2) : skewed(12);
     const channel = fromBot ? 11 : skewed(11);

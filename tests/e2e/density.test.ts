@@ -184,16 +184,27 @@ test('検索の候補は、幅が足りていれば略さず、種類が違っ�
   await page.keyboard.type('a');
   await expect(page.locator('.search-dialog .shortened-path').first()).toBeVisible();
   const hits = await page.locator('.search-dialog [role="option"]').evaluateAll((options) =>
-    options.map((option) => ({
-      left: option.querySelector('.target-text')?.getBoundingClientRect().left,
-      cut: [...option.querySelectorAll('.shortened-path i')].filter((part) => part.getBoundingClientRect().width < 1)
-        .length,
-      kind: option.querySelector('.search-type')?.textContent,
-    })),
+    options.map((option) => {
+      const path = option.querySelector<HTMLElement>('.shortened-path');
+      // 略さないときの幅を測る。どのチャンネルが候補に出るかは件数で変わり、入りきらない長さのものもある。
+      const whole = document.createElement('span');
+      whole.style.cssText = 'position: absolute; width: max-content; white-space: nowrap';
+      whole.textContent = path?.title ?? '';
+      path?.append(whole);
+      const { width } = whole.getBoundingClientRect();
+      whole.remove();
+      return {
+        left: option.querySelector('.target-text')?.getBoundingClientRect().left,
+        // 要る幅は多めに見積もるので、1割までの余りは入りきらないものとして扱う。
+        roomy: (path?.clientWidth ?? 0) > width * 1.1,
+        cut: [...(path?.querySelectorAll('i') ?? [])].filter((part) => part.getBoundingClientRect().width < 1).length,
+        kind: option.querySelector('.search-type')?.textContent,
+      };
+    }),
   );
   expect(new Set(hits.map(({ kind }) => kind)).size).toBeGreaterThan(2);
   expect(new Set(hits.map(({ left }) => left)).size).toBe(1);
-  expect(hits.filter(({ cut }) => cut > 0)).toEqual([]);
+  expect(hits.filter(({ cut, roomy }) => cut > 0 && roomy)).toEqual([]);
 });
 
 test('チャンネルの階層は、入りきらない分だけ上から略し、末尾の名前を残す', async ({ page }) => {
