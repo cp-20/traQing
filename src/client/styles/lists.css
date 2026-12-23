@@ -385,6 +385,9 @@
 /* 顔を少しずつ重ねて、集まりに見せる。 */
 .faces {
   display: flex;
+  /* 顔どうしの重ね順を、検索の候補などの外のものと比べない。 */
+  isolation: isolate;
+  align-items: center;
   min-width: 0;
   padding-left: 8px;
 

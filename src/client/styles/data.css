@@ -883,6 +883,12 @@
         gap: 2px 8px;
         align-content: center;
 
+        @media (width < 48rem) {
+          .row[data-people] > & {
+            row-gap: 4px;
+          }
+        }
+
         > * {
           grid-row: 1 / -1;
         }
@@ -994,6 +1000,13 @@
     color: var(--muted);
   }
 
+  /* スマホでは順位が縦に並び、隣の順位と行を揃えなくてよいので、名前と顔の間を広げる。 */
+  .row[data-people] & {
+    @media (width < 48rem) {
+      row-gap: 4px;
+    }
+  }
+
   /* 幅があれば、顔を名前の下ではなく、右の列に揃える。 */
   .row[data-people] & {
     @container (width > 48rem) {
@@ -1015,19 +1028,22 @@
   }
 }
 
-/* 顔は添えた文字の行より少し大きいので、上下に同じだけはみ出させる。 */
+/* 名前とくっついて見えないよう、顔は添えた文字の行に収める。 */
 .row-people {
-  --face: 20px;
+  --face: 16px;
+  --more: 18px;
+  --more-text: 0.5625rem;
+  --overlap: 3px;
 
   display: flex;
   align-items: center;
   height: 16px;
 
   .faces {
-    padding-left: 6px;
+    padding-left: var(--overlap);
 
     > [title] {
-      margin-left: -6px;
+      margin-left: calc(-1 * var(--overlap));
     }
   }
 
@@ -1038,6 +1054,9 @@
 
   @container (width > 48rem) {
     --face: 24px;
+    --more: 24px;
+    --more-text: 0.625rem;
+    --overlap: 6px;
   }
 
   /* 並べる顔を5人に減らし、残りの人数も合わせる。 */
@@ -1062,16 +1081,15 @@
 /* 2桁までは丸に収め、桁が多いときだけ横に伸ばす。 */
 .faces > .face-more {
   place-items: center;
-  min-width: var(--face);
-  height: var(--face);
-  padding: 0 1px;
+  min-width: var(--more);
+  height: var(--more);
   margin-left: 3px;
-  font-size: 0.625rem;
+  font-size: var(--more-text);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--secondary);
   background: color-mix(in oklab, var(--text) 12%, var(--surface));
-  border-radius: calc(var(--face) / 2);
+  border-radius: calc(var(--more) / 2);
 }
 
 .sparkline {
