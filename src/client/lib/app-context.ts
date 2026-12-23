@@ -44,10 +44,10 @@ export const ChosenFilter = createContext<Filter | undefined>(undefined);
 export const AppContext = createContext<App>({ filter: defaultFilter } as App);
 export const useApp = () => useContext(AppContext);
 
-// 画面の中のリンクに、今の期間とBotの扱いを引き継ぐ。
+// 画面の中のリンクに、今の期間とBotの扱いを引き継ぐ。periodを渡すと、その期間に絞って開く。
 export const useHref = () => {
-  const { filter } = useApp();
-  return (path: string) => withFilter(path, filter);
+  const { filter, remembered } = useApp();
+  return (path: string, period = filter.period) => withFilter(path, { ...filter, period }, remembered);
 };
 
 // サーバーでは効果が動かないため、描画中に伝える。

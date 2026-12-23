@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { MapNode } from '@/shared/types';
 import { bucketStarts } from '@/shared/period';
-import { HOUR } from '@/shared/time';
+import { DAY, HOUR } from '@/shared/time';
 import { createWorld, idOf } from '../support/world';
 import { now, prepare } from './setup';
 
@@ -85,9 +85,36 @@ test('伸びた順は、前の期間から増えた件数の多い順に並べ�
 });
 
 test('新しい順のスタンプは、使われていないものも含めて、作られた順に並べる', async () => {
-  const view = await views.ranking({ ...month, kind: 'stamp', limit: 100, offset: 0, sort: 'new' }, context);
-  const created = world.stamps.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ id }) => id);
-  expect(view.rows.map(({ target }) => target.id)).toEqual(created);
+  const load = (period: string) =>
+    views.ranking({ period, bots: false, kind: 'stamp', limit: 100, offset: 0, sort: 'new' }, context);
+  const created = world.stamps.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const [all, recent] = await Promise.all([load('all'), load('30d')]);
+  expect(all.rows.map(({ target }) => target.id)).toEqual(created.map(({ id }) => id));
+  // 期間を選ぶと、その間に作られたものだけにする。
+  const born = created.filter(({ createdAt }) => Date.parse(createdAt) > now - 29 * DAY);
+  expect(born.length).toBeGreaterThan(3);
+  expect(recent.rows.map(({ target }) => target.id)).toEqual(born.map(({ id }) => id));
+});
+
+test('新しいスタンプの図は、期間の間に作られたものを、作った人ごとに持たせる', async () => {
+  const [view, used] = await Promise.all([
+    views.births({ period: '30d', bots: false }, context),
+    views.ranking({ period: '30d', bots: false, kind: 'stamp', limit: 100, offset: 0 }, context),
+  ]);
+  const born = world.stamps.filter(({ createdAt }) => Date.parse(createdAt) > now - 29 * DAY);
+  expect(view.count).toBe(born.length);
+  expect(view.stamps.map(({ stamp }) => stamp.id).toSorted()).toEqual(born.map(({ id }) => id).toSorted());
+  for (const { stamp, count, holder } of view.stamps) {
+    expect(view.holders[holder]?.user.id).toBe(world.stamps.find(({ id }) => id === stamp.id)?.creatorId ?? '');
+    expect(count).toBe(used.rows.find(({ target }) => target.id === stamp.id)?.count ?? 0);
+  }
+  // 同じ人が同じ日に作ったものは、まとめて持つ。
+  expect(view.holders.length).toBeLessThan(view.stamps.length);
+  expect(view.holders.map(({ since }) => since)).toEqual(
+    view.holders.map(({ since }) => since).toSorted((a, b) => a - b),
+  );
+  const none = await views.births({ period: '2026-01-01', bots: false }, context);
+  expect([none.count, none.holders, none.stamps]).toEqual([0, [], []]);
 });
 
 test('チャンネルの地図は、どの階層でも、件数と増減が中身の合計と合う', async () => {
@@ -158,8 +185,10 @@ test('ユーザーの図は学年で分け、選んだ学年の中だけに絞�
   const ids = ({ sections }: typeof crowd) => sections.flatMap(({ people }) => people.map(({ user }) => user.id));
   // 新しい学年から並べ、学年に入らない人とBotは最後に置く。
   expect(crowd.sections.map(({ name }) => name)).toEqual(['@24B', '@23B', 'その他', 'Bot']);
-  for (const { name, people, count, previous } of crowd.sections) {
-    if (name.startsWith('@')) expect(people.map(({ user }) => user.id).toSorted()).toEqual(members(name.slice(1)));
+  for (const { name, people, count, previous, others, rest } of crowd.sections) {
+    // 全員の顔と名前を描ききれる人数なので、残りはない。
+    expect([others, rest]).toEqual([[], 0]);
+    if (name?.startsWith('@')) expect(people.map(({ user }) => user.id).toSorted()).toEqual(members(name.slice(1)));
     const total = (key: 'count' | 'previous') => people.reduce((sum, person) => sum + (person[key] ?? 0), 0);
     expect(count).toBe(total('count'));
     // 前の期間にだけ投稿した人も、学年の増減に数える。
@@ -180,7 +209,7 @@ test('ユーザーの図は学年で分け、選んだ学年の中だけに絞�
   await expect(async () => views.crowd({ ...options, under: '@99B' }, context)).toThrow(NotFound);
 });
 
-test('スタンプの塔は、期間を31本までに区切り、高さは使われた数に比例する', async () => {
+test('スタンプの図は、期間を31列までに区切り、使われた数を四角の大きさにする', async () => {
   for (const period of ['24h', '7d', '30d', '90d', '2026', 'all']) {
     const options = { period, bots: false };
     const [trend, all] = await Promise.all([
@@ -189,17 +218,41 @@ test('スタンプの塔は、期間を31本までに区切り、高さは使わ
     ]);
     expect(trend.count).toBe(all.total);
     expect(trend.columns.length).toBeWithin(1, 32);
-    const tallest = Math.max(...trend.columns.map(({ count }) => count));
-    trend.columns.forEach(({ start, end, count, stamps }, index) => {
+    trend.columns.forEach(({ start, end }, index) => {
       expect(end).toBe(trend.columns[index + 1]?.start ?? end);
       expect(end).toBeGreaterThan(start);
-      expect(stamps.length).toBeLessThanOrEqual(Math.max(1, Math.round((9 * count) / tallest)) * trend.across);
-      expect(stamps.reduce((sum, stamp) => sum + stamp.count, 0)).toBeLessThanOrEqual(count);
-      expect(stamps.length > 0).toBe(count > 0);
     });
+    const stamps = trend.columns.flatMap((column) => column.stamps);
+    expect(stamps.length).toBeGreaterThan(0);
     // 端数の日や月を除いても、描いた分の合計は全体を超えない。
-    expect(trend.columns.reduce((sum, { count }) => sum + count, 0)).toBeLessThanOrEqual(all.total);
+    expect(stamps.reduce((sum, { count }) => sum + count, 0)).toBeLessThanOrEqual(all.total);
+    const sorted = stamps.toSorted((a, b) => b.count - a.count);
+    for (const shape of ['wide', 'narrow'] as const) {
+      const sides = sorted.map((stamp) => stamp[shape][2]);
+      expect(sides).toEqual(sides.toSorted((a, b) => b - a));
+    }
   }
+});
+
+test('推移は、2週間までなら1時間ごとに、最後の1時間まで返す', async () => {
+  const load = async (period: string) => {
+    const view = await views.overview({ period, bots: false }, context);
+    const { data } = view.series[0] ?? { data: { counts: [], total: -1 } };
+    expect(data.counts).toHaveLength(bucketStarts(view).length);
+    // 刻みを細かくしても、合計は変わらない。
+    expect(data.counts.reduce((sum, count) => sum + count, 0)).toBe(data.total);
+    return view;
+  };
+  const [week, fortnight, long, month] = await Promise.all(
+    ['7d', '2026-11-01..2026-11-14', '30d', '2026-11'].map(load),
+  );
+  expect([week?.bucket, fortnight?.bucket, long?.bucket, month?.bucket]).toEqual(['hour', 'hour', 'day', 'day']);
+  expect(week?.end).toBe((Math.floor(now / HOUR) + 1) * HOUR);
+  expect(week?.partial).toBe(bucketStarts(week ?? { start: 0, end: 0, bucket: 'hour' }).length - 1);
+  expect([fortnight?.partial, bucketStarts(fortnight ?? { start: 0, end: 0, bucket: 'hour' }).length]).toEqual([
+    null,
+    336,
+  ]);
 });
 
 test('よく話している人やつけている人は、同じ条件の順位に並ぶものの分だけを返す', async () => {
@@ -238,12 +291,20 @@ test('グループは、新しい順・大きい順・自分の入っている�
   const list = (sort: 'new' | 'size' | 'mine') => views.groups({ sort, limit: 100, offset: 0 }, context);
   const [recent, large, mine] = await Promise.all([list('new'), list('size'), list('mine')]);
   expect(recent.size).toBe(world.groups.length);
-  expect(large.rows.map(({ count }) => count)).toEqual(
+  expect(large.desks.map(({ count }) => count)).toEqual(
     world.groups.map(({ members }) => members.length).toSorted((a, b) => b - a),
   );
   const joined = world.groups.filter(({ members }) => members.some(({ id }) => id === idOf('user', 0)));
   expect(mine.size).toBe(joined.length);
-  expect(mine.rows.every(({ members, count }) => members.length <= count)).toBe(true);
+  // 班の全員が入っているグループは、班と同じ会場になり、班に座っている人を重ねて出さない。
+  const find = (name: string) => recent.desks.find((desk) => desk.name === name);
+  const [host, red, blue] = ['camp_participants', 'camp_team_red', 'camp_team_blue'].map(find);
+  expect([host?.hall, red?.hall, blue?.hall, find('23B')?.hall]).toEqual([true, true, true, false]);
+  expect([host?.count, red?.members.length, blue?.members.length]).toEqual([8, 3, 2]);
+  const seated = [...(red?.members ?? []), ...(blue?.members ?? [])].map(({ id }) => id);
+  expect(host?.members.filter(({ id }) => seated.includes(id))).toEqual([]);
+  for (const { count, members, crowd } of large.desks.filter(({ hall }) => !hall))
+    expect(members.length + crowd.reduce((sum, [, dots]) => sum + dots, 0)).toBe(count);
 });
 
 test('タグは、番号だけが違うものを1つにまとめ、開くとすべて並べる', async () => {
@@ -271,8 +332,8 @@ test('タグは、番号だけが違うものを1つにまとめ、開くとす�
 test('人の集まりには、よく投稿している人の顔を先に並べる', async () => {
   const posts = await views.ranking({ period: 'all', bots: false, kind: 'poster', limit: 100, offset: 0 }, context);
   const order = posts.rows.map(({ target }) => target.id);
-  const { rows } = await views.groups({ sort: 'size', limit: 5, offset: 0 }, context);
-  for (const { members } of rows) {
+  const { desks } = await views.groups({ sort: 'size', limit: 5, offset: 0 }, context);
+  for (const { members } of desks) {
     const places = members.map(({ id }) => order.indexOf(id));
     expect(places).toEqual(places.toSorted((a, b) => a - b));
   }

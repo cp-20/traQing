@@ -25,9 +25,20 @@ describe('parseFilter', () => {
 
 describe('withFilter', () => {
   test('既定値はURLに書かない', () => {
-    expect(withFilter('/users?period=7d&bots=1', defaultFilter)).toBe('/users');
+    expect(withFilter('/users?period=7d&bots=1', defaultFilter, defaultFilter)).toBe('/users');
+  });
+  test('どんな条件でも、開いた先で同じ条件になる', () => {
+    // 前回の選択が既定値でないときに省くと、開いた先では前回の選択になってしまう。
+    const filters = [defaultFilter, filter('7d', false), filter('30d', true), filter('2026', true)];
+    for (const shown of filters)
+      for (const remembered of filters) {
+        const [, query = ''] = withFilter('/users', shown, remembered).split('?');
+        expect(parseFilter(new URLSearchParams(query), remembered)).toEqual(shown);
+      }
   });
   test('ほかのクエリを残して書き換える', () => {
-    expect(withFilter('/messages?stamp=w', filter('7d', false))).toBe('/messages?stamp=w&period=7d&bots=0');
+    expect(withFilter('/messages?stamp=w', filter('7d', false), defaultFilter)).toBe(
+      '/messages?stamp=w&period=7d&bots=0',
+    );
   });
 });

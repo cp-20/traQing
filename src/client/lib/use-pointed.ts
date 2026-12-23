@@ -30,7 +30,6 @@ class Pointer {
     const same = of ? [...(this.root?.querySelectorAll(`[data-of="${CSS.escape(of)}"]`) ?? [])] : [];
     this.put('data-pointed', next ? [next] : []);
     this.put('data-linked', same.length > 1 ? same : []);
-    this.root?.toggleAttribute('data-linking', same.length > 1);
   }
 
   private put(name: string, items: Element[]) {
@@ -41,7 +40,7 @@ class Pointer {
   }
 }
 
-export type Pointed = Pick<Pointer, 'at' | 'listeners'>;
+export type Pointed = Pick<Pointer, 'at' | 'root' | 'listeners'>;
 
 // 図の中で、いま指しているもの (data-atに番号を書いた要素) を求める。
 // 図を離れるまで、直前に指したものを保つ。図には数百個のマスがあるので、動かすたびに図まで描き直さない。

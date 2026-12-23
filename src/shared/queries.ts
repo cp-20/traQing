@@ -1,12 +1,14 @@
 import type { Filter } from './filter';
 import type { RecapComparison, RecapView } from './recap';
 import type {
+  BirthsView,
   ActivityView,
   ChannelView,
   CrowdKind,
   CrowdView,
   LifetimeView,
   CurrentKind,
+  DesksView,
   GatheringsView,
   GroupView,
   LinkView,
@@ -85,13 +87,14 @@ export type Queries = {
   map: { params: Period & Under & { kind: MapKind }; result: MapView };
   crowd: { params: Period & Under & { kind: CrowdKind }; result: CrowdView };
   trend: { params: Period; result: TrendView };
+  births: { params: Period; result: BirthsView };
   posts: { params: Period & Omit<ScopeParams, 'group' | 'user'> & Page; result: PostsView };
   user: { params: { name: string }; result: UserView };
   channel: { params: { name: string }; result: ChannelView };
   stamp: { params: { name: string }; result: StampView };
   lifetime: { params: Pick<ScopeParams, 'user' | 'channel' | 'stamp'>; result: LifetimeView };
   group: { params: { name: string }; result: GroupView };
-  groups: { params: Page & { sort: 'mine' | 'new' | 'size' }; result: GatheringsView };
+  groups: { params: Page & { sort: 'mine' | 'new' | 'size' }; result: DesksView };
   // likeは、番号だけが違うタグ (tagPatternが同じもの) だけに絞る。
   tags: { params: Page & { sort: 'size' | 'mine'; like?: string }; result: GatheringsView };
   tagged: { params: { name: string }; result: UserRef[] };

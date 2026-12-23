@@ -250,12 +250,10 @@
   --unit: 1cqi;
 
   position: relative;
-  aspect-ratio: 1088 / 560;
+  aspect-ratio: 1088 / 600;
   container-type: inline-size;
 
   &.bone {
-    --width: 960;
-
     display: block;
     max-width: none;
   }
@@ -263,7 +261,9 @@
 
 .sky-column,
 .sky-face,
-.sky-tick {
+.sky-tick,
+.balloon,
+.balloon-holder {
   --x: var(--wx);
   --y: var(--wy);
   --s: var(--ws);
@@ -290,19 +290,30 @@
   }
 }
 
-/* 列そのものを、その学年だけを見るリンクにする。名前は下の端に置く。 */
+/* 列そのものを、その学年だけを見るリンクにする。地の色で学年を区切り、学部・修士・博士の間は配置の計算で広く空ける。 */
 .sky-column {
   top: 0;
   bottom: 0;
   display: grid;
-  align-content: end;
+  grid-template-rows: minmax(0, 1fr) 18px 16px 18px;
+  align-items: end;
   justify-items: center;
   width: calc(var(--s) * 1%);
+  padding-bottom: 8px;
   font-size: 0.75rem;
-  border-radius: 12px;
+  line-height: 16px;
+  background: color-mix(in oklab, var(--text) 4%, transparent);
+  border-radius: 14px;
 
   &:is(a):hover {
-    background: color-mix(in oklab, var(--text) 4%, transparent);
+    background: color-mix(in oklab, var(--text) 8%, transparent);
+  }
+
+  /* 学年が1つだけなら、区切りも名前もいらない。 */
+  &[data-alone] {
+    grid-template-rows: minmax(0, 1fr);
+    padding-bottom: 0;
+    background: none;
   }
 
   /* 枠が、端にある顔の下に隠れないようにする。 */
@@ -310,26 +321,50 @@
     z-index: 1;
   }
 
+  /* 名前まで描ききれなかった人。 */
+  > .sky-others {
+    display: flex;
+    align-items: center;
+    height: 16px;
+    padding-left: 4px;
+    margin-bottom: 6px;
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+
+    > .avatar {
+      margin-left: -4px;
+      box-shadow: 0 0 0 1px var(--surface);
+    }
+
+    > :not(.avatar) {
+      margin-left: 4px;
+    }
+  }
+
   > strong {
-    font-size: 0.8125rem;
-    line-height: 20px;
+    font-size: 0.875rem;
+    line-height: 18px;
   }
 
   > .change {
     height: 18px;
   }
-
-  > .face-more {
-    margin-bottom: 2px;
-    font-size: 0.6875rem;
-    color: var(--muted);
-  }
 }
 
-.sky-face {
+.sky-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+
+.sky-face,
+.balloon {
   width: calc(var(--s) * var(--unit));
   aspect-ratio: 1;
   margin: calc(var(--s) * var(--unit) / -2) 0 0 calc(var(--s) * var(--unit) / -2);
+}
+
+.sky-face {
   border-radius: 50%;
 
   > .avatar {
@@ -361,189 +396,333 @@
   }
 }
 
-/* 塔を並べる。1段の高さは、いちばん高い塔が枠に収まる大きさにする。 */
-.trend-scroll {
-  container-type: inline-size;
-}
-
+/* スタンプを、使われた日の上に積もらせる。寸法は、サーバーの配置の計算 (layout.ts) と揃える。 */
 .trend {
-  --cell: min(36px, 100cqi / (var(--columns) * var(--across)));
+  --unit: 1cqi;
 
   position: relative;
-  height: 352px;
+  container-type: inline-size;
 
   &.bone {
     display: block;
-  }
-
-  /* 列の幅は、本数から先に決める。 */
-  > ol {
-    display: grid;
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-    height: 100%;
-  }
-
-  li {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) 28px;
-    justify-items: center;
+    max-width: none;
   }
 }
 
-/* 下から積む。中身の高さにすると、HTMLが途中まで届いたときに塔ごと動く。 */
-.tower {
-  display: flex;
-  flex-wrap: wrap-reverse;
-  align-content: flex-start;
-  width: calc(var(--cell) * var(--across));
+/* 日付の行の分を足した高さにする。 */
+.trend.bone::before,
+.pile {
+  display: block;
+  aspect-ratio: 1088 / 420;
+  content: '';
+}
+
+.trend.bone::after {
+  display: block;
+  height: 28px;
+  content: '';
+}
+
+.pile {
+  position: relative;
 
   > a {
-    display: grid;
-    place-items: center;
-    width: var(--cell);
-    height: var(--cell);
-    border-radius: 8px;
-  }
+    --x: var(--wx);
+    --y: var(--wy);
+    --s: var(--ws);
 
-  .stamp {
-    width: 84%;
-    height: 84%;
-    object-fit: contain;
-  }
-}
-
-.tower-label {
-  width: 100%;
-  height: 28px;
-  padding: 0;
-  overflow: hidden;
-  font-size: 0.6875rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 28px;
-  color: var(--muted);
-  text-align: center;
-  white-space: nowrap;
-  border-radius: 8px;
-
-  &:is(button):hover {
-    color: var(--text);
-    background: var(--fill);
-  }
-}
-
-/* 指したものと同じものだけを残して、図全体に薄い幕を下ろす。1つずつ薄くすると、数百枚を描き直すことになる。 */
-.trend,
-.huddles {
-  &::after {
     position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    content: '';
-    background: var(--surface);
-    opacity: 0;
-  }
-
-  &[data-linking]::after {
-    opacity: 0.64;
-  }
-
-  [data-linked] {
-    z-index: 2;
-  }
-}
-
-.tower > [data-linked] {
-  position: relative;
-}
-
-.tower > [data-pointed] {
-  background: var(--fill);
-}
-
-/* 顔で組んだ輪。人が多いほど大きい。小さい輪は、大きい輪の隙間に詰める。
-   場所は前に並ぶものだけで決まるので、HTMLが途中まで届いたときも、先に出ていたものは動かない。 */
-.huddles {
-  --face: var(--wide-face);
-
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
-  grid-auto-rows: 8px;
-  grid-auto-flow: dense;
-  column-gap: 8px;
-
-  &.bone {
-    display: block;
-    height: 1600px;
-  }
-
-  > li {
-    position: relative;
-    grid-row: span var(--wide-rows);
-    grid-column: span var(--span);
-    min-width: 0;
-  }
-
-  > li > a {
-    display: grid;
-    gap: 8px;
-    justify-items: center;
-  }
-
-  strong {
-    display: -webkit-box;
-    width: 0;
-    min-width: 100%;
-    overflow: hidden;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.3;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-
-  .tip {
-    z-index: 3;
-  }
-}
-
-.huddle {
-  position: relative;
-  width: calc(var(--face) * var(--across));
-  aspect-ratio: 1;
-  background: var(--fill);
-  border-radius: 50%;
-
-  > span {
-    position: absolute;
-    width: var(--face);
-    height: var(--face);
-    margin: calc(var(--face) * -0.5) 0 0 calc(var(--face) * -0.5);
-    border-radius: 50%;
-  }
-
-  .avatar {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  > .face-more {
-    display: grid;
-    place-items: center;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--secondary);
-    background: color-mix(in oklab, var(--text) 12%, var(--surface));
+    top: calc(var(--y) * 1%);
+    left: calc(var(--x) * 1%);
+    width: calc(var(--s) * var(--unit));
+    aspect-ratio: 1;
+    border-radius: 6px;
   }
 
   > [data-pointed] {
     outline: 2px solid var(--text);
     outline-offset: 1px;
+  }
+
+  .stamp {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.trend-dates {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+
+  > * {
+    height: 28px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 28px;
+    color: var(--muted);
+    text-align: center;
+    white-space: nowrap;
+    border-radius: 8px;
+  }
+
+  > button:hover {
+    color: var(--text);
+    background: var(--fill);
+  }
+}
+
+/* 顔で組んだ輪。人が多いほど大きい。小さい輪は、大きい輪の隙間に詰める。
+   場所は前に並ぶものだけで決まるので、HTMLが途中まで届いたときも、先に出ていたものは動かない。 */
+/* 新しいスタンプを、作った人が持つ風船にする。寸法は、サーバーの配置の計算 (balloons.ts) と揃える。 */
+.balloons {
+  --unit: 1cqi;
+
+  position: relative;
+  aspect-ratio: 1088 / 480;
+  container-type: inline-size;
+
+  &.bone {
+    display: block;
+    max-width: none;
+  }
+}
+
+.balloon-strings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  &[data-shape='narrow'] {
+    display: none;
+  }
+
+  > path {
+    fill: none;
+    stroke: color-mix(in oklab, var(--text) 30%, transparent);
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+.balloon {
+  > .stamp {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  &[data-pointed] {
+    z-index: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.balloon-holder {
+  top: auto;
+  bottom: 0;
+  display: grid;
+  grid-template-rows: 24px 14px 12px;
+  gap: 2px;
+  justify-items: center;
+  width: 34px;
+  height: 64px;
+  margin-left: -17px;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  color: var(--secondary);
+  white-space: nowrap;
+
+  > .avatar {
+    width: 24px;
+    height: 24px;
+  }
+
+  > small {
+    font-size: 0.625rem;
+    line-height: 12px;
+    color: var(--muted);
+  }
+}
+
+/* グループの円卓。長さと位置はサーバー (desks.ts) で決め、図の幅に合うものを選ぶ。 */
+.desks-frame {
+  container-type: inline-size;
+}
+
+.desks {
+  --unit: 0.86px;
+  --height: var(--h0);
+
+  position: relative;
+  height: calc(var(--height) * var(--unit));
+  /* 会場の地面を、すべての円卓の後ろに置く。 */
+  isolation: isolate;
+
+  &.bone {
+    display: block;
+    height: 1400px;
+  }
+
+  @container (width >= 640px) {
+    --unit: 1px;
+    --height: var(--h1);
+  }
+
+  @container (width >= 860px) {
+    --height: var(--h2);
+  }
+
+  @container (width >= 1080px) {
+    --height: var(--h3);
+  }
+
+  @container (width >= 1280px) {
+    --height: var(--h4);
+  }
+}
+
+.desk {
+  --x: var(--x0);
+  --y: var(--y0);
+  --side: calc(var(--radius) * 2 * var(--unit));
+
+  position: absolute;
+  top: calc((var(--y) - var(--radius)) * var(--unit));
+  left: calc(50% + (var(--x) - var(--radius)) * var(--unit));
+  width: var(--side);
+  height: var(--side);
+
+  @container (width >= 640px) {
+    --x: var(--x1);
+    --y: var(--y1);
+  }
+
+  @container (width >= 860px) {
+    --x: var(--x2);
+    --y: var(--y2);
+  }
+
+  @container (width >= 1080px) {
+    --x: var(--x3);
+    --y: var(--y3);
+  }
+
+  @container (width >= 1280px) {
+    --x: var(--x4);
+    --y: var(--y4);
+  }
+
+  /* 同じ会場の円卓の地面は、隣とつながって1つの形になる。重なったところが濃くならないよう、透かさない。 */
+  &[data-hall]::before {
+    position: absolute;
+    inset: calc(var(--unit) * -10);
+    z-index: -1;
+    content: '';
+    background: color-mix(in oklab, var(--text) 6%, var(--surface));
+    border-radius: 50%;
+  }
+
+  > a {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+
+  > .tip {
+    z-index: 3;
+  }
+}
+
+.desk-top {
+  --side: calc((var(--ring) - 18) * 2 * var(--unit));
+
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: var(--side);
+  height: var(--side);
+  font-size: calc(var(--font) * var(--unit));
+  line-height: 1.25;
+  white-space: nowrap;
+  background: color-mix(in oklab, var(--text) 9%, var(--surface));
+  border-radius: 50%;
+
+  .desk > a:hover > & {
+    background: color-mix(in oklab, var(--text) 15%, var(--surface));
+  }
+
+  > .text {
+    margin-top: 2px;
+    font-size: calc(11 * var(--unit));
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+  }
+}
+
+.seat {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(28 * var(--unit));
+  height: calc(28 * var(--unit));
+  margin: calc(-14 * var(--unit)) 0 0 calc(-14 * var(--unit));
+  border-radius: 50%;
+  translate: calc(var(--x) * var(--unit)) calc(var(--y) * var(--unit));
+
+  > .avatar {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* 背景と同じ色のアイコンでも、席の形を見失わないようにする。 */
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--text) 14%, transparent);
+  }
+
+  /* 同じ人の席に縁を付け、線でつなぐ。周りは暗くしない。指すたびに画面全体が明滅するため。 */
+  &:is([data-pointed], [data-linked]) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+/* 席に座りきらない人。1人を1つの点で表す。 */
+.desk-crowd {
+  position: absolute;
+  inset: 0;
+
+  > circle {
+    fill: none;
+    stroke: color-mix(in oklab, var(--text) 26%, var(--surface));
+    stroke-dasharray: 0 100;
+    stroke-linecap: round;
+    stroke-width: 6;
+  }
+}
+
+.desk-threads {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+
+  > path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-linecap: round;
+    stroke-width: 2;
   }
 }
 
@@ -714,14 +893,16 @@
   .sky {
     --unit: calc(var(--width) * 0.01px);
 
-    width: max(100%, var(--width) * 1px);
-    height: 480px;
+    width: max(100%, var(--width, 0) * 1px);
+    height: 500px;
     aspect-ratio: auto;
   }
 
   .sky-column,
   .sky-face,
-  .sky-tick {
+  .sky-tick,
+  .balloon,
+  .balloon-holder {
     --x: var(--nx);
     --y: var(--ny);
     --s: var(--ns);
@@ -742,41 +923,45 @@
   }
 
   .trend {
-    --cell: 34px;
+    --unit: calc(var(--width) * 0.01px);
 
     flex: none;
-    height: 334px;
-
-    &.bone {
-      width: 100%;
-    }
-
-    > ol {
-      grid-template-columns: repeat(var(--columns), calc(var(--cell) * var(--across)));
-    }
+    width: max(100%, var(--width, 0) * 1px);
+    container-type: normal;
   }
 
-  .huddles {
-    --face: var(--narrow-face);
+  .balloons {
+    --unit: calc(var(--width) * 0.01px);
 
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    column-gap: 6px;
+    flex: none;
+    width: max(100%, var(--width, 0) * 1px);
+    height: 440px;
+    aspect-ratio: auto;
+    container-type: normal;
+  }
 
-    > li {
-      grid-row: span var(--narrow-rows);
-    }
+  .balloon-strings[data-shape='wide'] {
+    display: none;
+  }
 
-    strong {
-      font-size: 0.75rem;
-    }
+  .balloon-strings[data-shape='narrow'] {
+    display: block;
+  }
 
-    .face-more {
-      font-size: 0.625rem;
-    }
+  .trend.bone::before,
+  .pile {
+    height: 360px;
+    aspect-ratio: auto;
+  }
 
-    .tip {
-      display: none;
-    }
+  .pile > a {
+    --x: var(--nx);
+    --y: var(--ny);
+    --s: var(--ns);
+  }
+
+  .desk > .tip {
+    display: none;
   }
 
   .stamp-wall {

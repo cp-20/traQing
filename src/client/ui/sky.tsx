@@ -42,33 +42,43 @@ const Face = ({ person, at }: { person: Person; at: number }) => {
       }}
     >
       <Avatar user={user} size={Math.round((wide[2] * fullWidth) / 100)} />
-      {(wide[3] > 0 || narrow[3] > 0) && <b aria-hidden="true">@{user.name}</b>}
+      <b aria-hidden="true">@{user.name}</b>
     </a>
   );
 };
 
 const Column = ({ section, alone }: { section: CrowdSection; alone: boolean }) => {
   const zoom = useZoomLink();
-  const { name, rest, wide, narrow } = section;
-  const Tag = alone ? 'div' : 'a';
-  return (
-    <Tag
-      class="sky-column"
-      style={{ '--wx': wide[0], '--ws': wide[1], '--nx': narrow[0], '--ns': narrow[1] }}
-      {...(alone ? {} : zoom(name))}
-    >
-      {rest > 0 && (
-        <span class="face-more" title={`ほか${formatCount(rest)}人`}>
-          <Text>+{formatCount(rest)}</Text>
-        </span>
-      )}
+  const { name, others, rest, wide, narrow } = section;
+  const style = { '--wx': wide[0], '--ws': wide[1], '--nx': narrow[0], '--ns': narrow[1] };
+  const inside = (
+    <>
+      <span class="sky-others">
+        {others.map((user) => (
+          <Avatar key={user.id} user={user} size={16} />
+        ))}
+        {rest > 0 && <Text>+{formatCount(rest)}</Text>}
+      </span>
       {!alone && (
         <>
-          <strong>{name}</strong>
+          <strong>{name ?? 'ほかの学年'}</strong>
+          <span class="sky-count">{formatCount(section.count)}</span>
           <Change count={section.count} previous={section.previous} />
         </>
       )}
-    </Tag>
+    </>
+  );
+  // まとめた列は、1つの学年に絞れない。
+  if (alone || name === null)
+    return (
+      <div class="sky-column" data-alone={alone || undefined} style={style}>
+        {inside}
+      </div>
+    );
+  return (
+    <a class="sky-column" style={style} {...zoom(name)}>
+      {inside}
+    </a>
   );
 };
 
@@ -86,7 +96,7 @@ const Sky = ({ crowd }: { crowd: CrowdView }) => {
           </i>
         ))}
         {crowd.sections.map((section) => (
-          <Column key={section.name} section={section} alone={alone} />
+          <Column key={section.name ?? ''} section={section} alone={alone} />
         ))}
         {people.map((person, index) => (
           <Face key={person.user.id} person={person} at={index} />

@@ -16,8 +16,8 @@ test('所属グループが多くても、新しい順に一部だけを出し�
   );
   expect(await top(page.locator('.activity'))).toBeLessThan(300);
 
-  await page.getByRole('button', { name: 'グループ42件をすべて表示' }).click();
-  await expect(chips).toHaveCount(42);
+  await page.getByRole('button', { name: 'グループ43件をすべて表示' }).click();
+  await expect(chips).toHaveCount(43);
   await expect(chips.last()).toHaveText('@23B');
   await page.getByRole('button', { name: '折りたたむ' }).click();
   await expect(chips).toHaveCount(4);

@@ -3,7 +3,7 @@ import { navigate } from '../lib/navigation';
 import { targetPath } from '../lib/paths';
 import { useQuery } from '../lib/query';
 import { usePage, useSearchState } from '../lib/use-search-state';
-import { Huddles } from '../ui/huddles';
+import { Desks } from '../ui/desks';
 import { SearchBox } from '../ui/search';
 import { type Option, Segmented } from '../ui/tabs';
 
@@ -17,9 +17,10 @@ const sorts: Option<Sort>[] = [
 
 const GroupsPage = () => {
   const href = useHref();
-  const page = usePage(48);
   const { search, update } = useSearchState();
   const sort = sorts.find(({ value }) => value === search.get('sort'))?.value ?? 'new';
+  // 人の多いグループの円卓は大きいので、数を減らす。
+  const page = usePage(sort === 'size' ? 24 : 48);
   const query = useQuery('groups', { sort, limit: page.limit, offset: page.offset });
   useTitle('グループ');
   return (
@@ -34,7 +35,7 @@ const GroupsPage = () => {
         />
         <SearchBox type="group" onSelect={(hit) => void navigate(href(targetPath(hit) ?? '/groups'))} />
       </header>
-      <Huddles query={query} {...page} />
+      <Desks query={query} {...page} />
     </>
   );
 };

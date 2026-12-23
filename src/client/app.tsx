@@ -1,6 +1,13 @@
 import { type ComponentType, render } from 'preact';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { applyFilter, type Filter, filterCookie, formatFilterCookie, parseFilter } from '@/shared/filter';
+import {
+  applyFilter,
+  type Filter,
+  filterCookie,
+  formatFilterCookie,
+  parseFilter,
+  parseFilterCookie,
+} from '@/shared/filter';
 import {
   type App as AppValue,
   AppContext,
@@ -15,7 +22,7 @@ import { painted } from './lib/painted';
 import { recordKeys } from './lib/prefetch';
 import type { Store } from './lib/query';
 import { loadPage, type PageProps } from './lib/router';
-import { enterEntry, newEntry, positionOf } from './lib/scroll';
+import { enterEntry, impliedOf, newEntry, positionOf } from './lib/scroll';
 import { findPage } from './routes';
 import { menuId, Shell } from './shell';
 
@@ -46,6 +53,8 @@ type Props = {
 export const App = ({ boot, store, head, location: initial, onSync }: Props) => {
   const [location, setLocation] = useState(initial);
   const [remembered, setRemembered] = useState(boot.remembered);
+  // 期間の書かれていないURLが表す条件。履歴を戻ったときは、最新の選択ではなく、その画面を開いたときのものにする。
+  const [implied, setImplied] = useState(boot.remembered);
   const [chosen, setChosen] = useState<Filter>();
   const [theme, setTheme] = useState(boot.theme);
   const [syncedAt, setSyncedAt] = useState(boot.syncedAt);
@@ -56,12 +65,15 @@ export const App = ({ boot, store, head, location: initial, onSync }: Props) => 
   const current = useRef(location);
   current.current = location;
 
-  const filterOf = useCallback((search: string) => parseFilter(new URLSearchParams(search), remembered), [remembered]);
+  const filterOf = useCallback((search: string) => parseFilter(new URLSearchParams(search), implied), [implied]);
+
+  const latestImplied = useRef(implied);
+  latestImplied.current = implied;
 
   const moveTo = useCallback((next: Location, options: { replace?: boolean; keepScroll?: boolean }) => {
     const url = `${next.pathname}${next.search}`;
     if (options.replace) history.replaceState(history.state, '', url);
-    else history.pushState(newEntry(), '', url);
+    else history.pushState(newEntry(formatFilterCookie(latestImplied.current)), '', url);
     if (!options.keepScroll) scroll.current = 0;
     setLocation(next);
   }, []);
@@ -76,11 +88,13 @@ export const App = ({ boot, store, head, location: initial, onSync }: Props) => 
       if (latestFilter.current !== filter) return;
       setChosen(undefined);
       setRemembered(filter);
+      setImplied(filter);
+      latestImplied.current = filter;
       // 待つ間に画面を移っていたら、移った先に当てはめる。
       const { pathname, search } = current.current;
       const params = new URLSearchParams(search);
       params.delete('page');
-      const query = applyFilter(params, filter).toString();
+      const query = applyFilter(params, filter, filter).toString();
       moveTo({ pathname, search: query && `?${query}` }, { keepScroll: true });
     },
     [moveTo],
@@ -166,11 +180,13 @@ export const App = ({ boot, store, head, location: initial, onSync }: Props) => 
       await loadPage(findPage(pathname).route);
       if (turn !== latest.current) return;
       scroll.current = positionOf(event.state);
+      const saved = impliedOf(event.state);
+      setImplied(saved === undefined ? boot.remembered : parseFilterCookie(saved));
       setLocation({ pathname, search });
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [onSync]);
+  }, [onSync, boot]);
 
   const path = useRef(location.pathname);
   useLayoutEffect(() => {

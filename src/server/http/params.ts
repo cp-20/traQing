@@ -115,6 +115,7 @@ const fields: { [N in QueryName]: Fields<Params<N>> } = {
   },
   crowd: { ...filter, under: name, kind: oneOf('poster', 'giver', 'receiver', 'groups', 'taggedUsers') },
   trend: filter,
+  births: filter,
   posts: { ...filter, ...people, ...page, channel: name, stamp: name },
   user: { name: text },
   channel: { name: text },

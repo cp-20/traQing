@@ -55,36 +55,39 @@ export type MapNode = Compared & Placed<Box> & { path: string; short?: string; r
 // pathは、見ている階層。全体のときはnullになる。
 export type MapView = Compared & { path: string | null; nodes: MapNode[] };
 
-// 丸の中心の位置 (図の幅と高さに対する%) と、直径と、添える名前の幅 (図の幅に対する%)。名前を添えないときは0。
+// 丸の中心の位置 (図の幅と高さに対する%) と、直径と、添える名前の幅 (図の幅に対する%)。
 export type Spot = [x: number, y: number, size: number, caption: number];
 
-// 学年ごとの列に、件数の高さで浮かべた顔。restは、描ききれない人数。
+// 学年ごとの列に、件数の高さで浮かべた顔。othersは、その次に多い人。restは、どちらにも入らない人数。
 export type CrowdSection = Compared &
   Placed<[left: number, width: number]> & {
-    // 学年のグループの名前に@を付けたもの。
-    name: string;
-    rest: number;
+    // 学年のグループの名前に@を付けたもの。人の少ない学年をまとめたときはnullになる。
+    name: string | null;
     people: (Compared & Placed<Spot> & { user: UserRef })[];
+    others: UserRef[];
+    rest: number;
   };
 export type CrowdView = Compared & {
   // 見ている学年。全体のときはnullになる。
   path: string | null;
-  // 狭い画面での図の幅 (px)。画面のほうが広いときは、顔の大きさを変えずに間を空ける。
+  // 狭い画面での図の幅 (px)。画面のほうが広いときは、顔の大きさを変えずに横の間を空ける。
   width: number;
   sections: CrowdSection[];
   // 高さの目盛り (上からの%)。
   ticks: (Placed<number> & { value: number })[];
 };
 
+// 四角の左上の位置 (図の幅と高さに対する%) と、1辺の長さ (図の幅に対する%)。
+export type Block = [x: number, y: number, size: number];
+
 // 刻みごとの、ふだんより多く使われたスタンプ。timesは、期間全体の割合から見込まれる数の何倍か。
 export type TrendColumn = {
   start: number;
   end: number;
-  count: number;
-  stamps: { stamp: StampRef; count: number; times: number }[];
+  stamps: (Placed<Block> & { stamp: StampRef; count: number; times: number })[];
 };
-// acrossは、1列の横に並べる数。
-export type TrendView = Compared & { bucket: Bucket; across: number; columns: TrendColumn[] };
+// widthは、狭い画面での図の幅 (px)。
+export type TrendView = Compared & { bucket: Bucket; width: number; columns: TrendColumn[] };
 
 // 順位に並ぶもの (チャンネルかスタンプ) ごとの、件数の多い人の上位と、全員の数。
 export type People = { users: UserRef[]; size: number };
@@ -135,6 +138,37 @@ export type GroupView = { group: GroupRef; description: string; members: UserRef
 // similarは、番号だけが違うために1つにまとめた、ほかのタグの数。
 export type Gathering = { name: string; count: number; members: UserRef[]; similar?: number };
 export type GatheringsView = { rows: Gathering[]; size: number };
+
+// グループを表す円卓。長さは、広い画面でのpx。
+export type Desk = {
+  name: string;
+  count: number;
+  // 席に座っている人。よく投稿している人から並べる。
+  members: UserRef[];
+  // 真ん中に書く名前の行と、その文字の大きさ。
+  label: string[];
+  font: number;
+  // 席の中心までの半径と、全体の半径。
+  ring: number;
+  radius: number;
+  // 席に座りきらない人を表す点の輪。
+  crowd: [radius: number, dots: number][];
+  // 会場 (全員が別のグループにも入っているグループと、そのグループ) の中にあるか。
+  hall: boolean;
+  // 図の幅ごとの、中心の位置。図の中央の上からの距離。
+  places: [x: number, y: number][];
+};
+export type DesksView = { desks: Desk[]; size: number; heights: number[] };
+
+// 期間の間に作られたスタンプ。countはその数。作った人が、その日のスタンプを風船のように持つ。
+export type BirthsView = Compared & {
+  // 狭い画面での、横に送って見る図の幅。
+  width: number;
+  holders: { user: UserRef; since: number; rest: number; wide: number; narrow: number }[];
+  // holderは、持っている人の番号。
+  stamps: { stamp: StampRef; count: number; holder: number; wide: Block; narrow: Block }[];
+  ticks: { value: number; wide: number; narrow: number }[];
+};
 
 export type SearchHit = Target & { ref: NonNullable<Target['ref']> };
 

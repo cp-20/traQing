@@ -29,6 +29,11 @@ export type Tick = { index: number; label: string };
 
 export const timeTicks = (starts: number[], bucket: Bucket): Tick[] => {
   const days = starts.map(dayOf);
+  if (bucket === 'hour' && days.length > 48) {
+    return starts.flatMap((start, index) =>
+      hourOf(start) === 0 ? [{ index, label: formatShortDay(dayOf(start)) }] : [],
+    );
+  }
   if (bucket === 'hour') {
     return starts.flatMap((start, index) => {
       const hour = hourOf(start);
@@ -62,12 +67,56 @@ export const bucketLabel = (start: number, bucket: Bucket): string => {
   return bucket === 'hour' ? `${date} ${hourOf(start)}時台` : date;
 };
 
-// 曜日による上下をならした、直近7日間の平均。まだ途中の日は含めない。
-export const movingAverage = (counts: number[], partial: number | null, size = 7): (number | null)[] => {
-  let sum = 0;
-  return counts.map((count, index) => {
-    if (partial !== null && index >= partial) return null;
-    sum += count - (counts[index - size] ?? 0);
-    return index >= size - 1 ? sum / size : null;
+// 細かな上下をならす幅と、その呼び方。日ごとは曜日、1時間ごとは昼と夜の差をならす。
+const windows: Record<Bucket, { size: number; label: string }[]> = {
+  hour: [
+    { size: 25, label: '1日平均' },
+    { size: 3, label: '3時間平均' },
+  ],
+  day: [{ size: 7, label: '7日平均' }],
+  month: [{ size: 3, label: '3か月平均' }],
+};
+
+// 点が少なくて、ならすと平らになるだけのときは、ならさない。
+type Smooth = { label: string; values: number[] };
+
+// 前後を同じだけ含めた平均。端では、ある分だけでならす。まだ途中の刻みは含めない。
+export const smooth = (counts: number[], partial: number | null, bucket: Bucket): Smooth | undefined => {
+  const known = partial ?? counts.length;
+  const chosen = windows[bucket].find(({ size }) => known >= size * 2);
+  if (!chosen) return undefined;
+  const half = (chosen.size - 1) / 2;
+  const sums = [0];
+  for (const count of counts) sums.push((sums.at(-1) ?? 0) + count);
+  const values = counts.slice(0, known).map((_, index) => {
+    const [from, to] = [Math.max(0, index - half), Math.min(known, index + half + 1)];
+    return ((sums[to] ?? 0) - (sums[from] ?? 0)) / (to - from);
   });
+  return { label: chosen.label, values };
+};
+
+// 点をつなぐ線。roundなら、点の間で上下に行き過ぎない曲線 (Fritsch–Carlson) にする。
+export const curve = (points: [x: number, y: number][], round: boolean): string => {
+  const at = ([x, y]: [number, number]) => `${x.toFixed(1)} ${y.toFixed(2)}`;
+  const [first] = points;
+  if (!first) return '';
+  // 1点だけでも、端の丸い線なら点が見える。
+  if (points.length === 1) return `M${at(first)}h0`;
+  if (!round) return `M${points.map(at).join('L')}`;
+  const slope = (index: number) => {
+    const [from, to] = [points[index], points[index + 1]];
+    return from && to ? (to[1] - from[1]) / (to[0] - from[0]) : undefined;
+  };
+  const tangents = points.map((_, index) => {
+    const [before, after] = [slope(index - 1), slope(index)];
+    if (before === undefined || after === undefined) return before ?? after ?? 0;
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+  });
+  return points.reduce((path, point, index) => {
+    const from = points[index - 1];
+    if (!from) return `M${at(point)}`;
+    const third = (point[0] - from[0]) / 3;
+    const [out, into] = [tangents[index - 1] ?? 0, tangents[index] ?? 0];
+    return `${path}C${at([from[0] + third, from[1] + out * third])} ${at([point[0] - third, point[1] - into * third])} ${at(point)}`;
+  }, '');
 };

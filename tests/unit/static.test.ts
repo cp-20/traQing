@@ -126,13 +126,47 @@ test('地図の縦横比と、見出しと余白を、サーバーの配置の�
   expect(css).toContain(`@container (width < ${minWidth}px) or (height < ${minHeight}px) {`);
 });
 
-test('ユーザーの図の寸法を、サーバーの配置の計算と揃える', async () => {
-  // 違っていると、顔どうしの上下の間隔が詰まって重なる。
-  const { skies } = await import('@/server/layout');
+test('ユーザーとスタンプの図の寸法を、サーバーの配置の計算と揃える', async () => {
+  // 違っていると、上下の間隔が詰まって重なる。届いたときに高さも変わる。
+  const { grounds, skies } = await import('@/server/layout');
   const css = await Bun.file('src/client/styles/lists.css').text();
-  const { width, height } = skies.wide;
-  expect(css).toMatch(new RegExp(`\\.sky \\{[^}]*aspect-ratio: ${width} / ${height};`));
-  expect(css).toMatch(new RegExp(`\\.sky \\{[^}]*height: ${skies.narrow(1).height}px;`));
+  const [, mobile] = css.split('\n@media (width < 48rem)');
+  const [sky, ground] = [skies.wide(true), grounds.wide(30)];
+  expect(css).toMatch(new RegExp(`\\.sky \\{[^}]*aspect-ratio: ${sky.width} / ${sky.height};`));
+  expect(css).toMatch(new RegExp(`\\.pile \\{[^}]*aspect-ratio: ${ground.width} / ${ground.height};`));
+  expect(mobile).toMatch(new RegExp(`\\.sky \\{[^}]*height: ${skies.narrow(true).height}px;`));
+  expect(mobile).toMatch(new RegExp(`\\.pile \\{[^}]*height: ${grounds.narrow(30).height}px;`));
+});
+
+test('風船と円卓の図の寸法を、サーバーの配置の計算と揃える', async () => {
+  const { balloonSkies } = await import('@/server/balloons');
+  const { deskWidths, hallMargin } = await import('@/server/desks');
+  const { shapes } = await import('@/client/ui/balloons');
+  const css = await Bun.file('src/client/styles/lists.css').text();
+  const [, mobile] = css.split('\n@media (width < 48rem)');
+  const { wide, narrow } = balloonSkies;
+  expect(css).toMatch(new RegExp(`\\.balloons \\{[^}]*aspect-ratio: ${wide.width} / ${wide.height};`));
+  expect(mobile).toMatch(new RegExp(`\\.balloons \\{[^}]*height: ${narrow.height}px;`));
+  // 紐は、下に並べた顔の上の端から出す。
+  const hand = ({ height, bottom }: typeof wide) => height - bottom + 8;
+  expect(shapes).toEqual({
+    wide: { width: wide.width, height: wide.height, hand: hand(wide) },
+    narrow: { height: narrow.height, hand: hand(narrow) },
+  });
+  // 図の幅ごとに、サーバーが渡した位置を選ぶ。
+  const steps = (selector: string, name: string) => {
+    const [, rules = ''] = new RegExp(`\\n\\.${selector} \\{([\\s\\S]*?)\\n\\}`).exec(css) ?? [];
+    return [
+      ...rules.matchAll(new RegExp(`@container \\(width >= (\\d+)px\\) \\{[^}]*var\\(--${name}(\\d)\\)`, 'g')),
+    ].map(([, width, index]) => [Number(width), Number(index)]);
+  };
+  const expected = deskWidths.slice(1).map((width, index) => [width, index + 1]);
+  expect(steps('desks', 'h')).toEqual(expected);
+  expect(steps('desk', 'x')).toEqual(expected);
+  expect(steps('desk', 'y')).toEqual(expected);
+  const unit = Number(/\n\.desks \{\n {2}--unit: ([\d.]+)px;/.exec(css)?.[1]);
+  expect((deskWidths[0] ?? 0) * unit).toBeLessThan(289);
+  expect(css).toContain(`inset: calc(var(--unit) * -${hallMargin});`);
 });
 
 test('e2eで、押したものが開くのを待たずに、キーやマウスを操作しない', async () => {

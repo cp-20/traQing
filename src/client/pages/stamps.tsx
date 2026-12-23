@@ -7,6 +7,7 @@ import { stampPath, targetName, targetPath } from '../lib/paths';
 import { useQuery } from '../lib/query';
 import { useFlip } from '../lib/use-flip';
 import { usePage, useSearchState } from '../lib/use-search-state';
+import { StampBirths } from '../ui/balloons';
 import { Explorer } from '../ui/explorer';
 import { Stamp } from '../ui/image';
 import { Load } from '../ui/load';
@@ -46,7 +47,7 @@ const Wall = ({ ranking }: { ranking: Ranking }) => {
 // まだ使われていないものもあるので、順位ではなく絵を並べる。
 const Newest = () => {
   const { filter } = useApp();
-  const page = usePage(96);
+  const page = usePage(60);
   const query = useQuery('ranking', {
     ...filterParams(filter),
     limit: page.limit,
@@ -55,26 +56,32 @@ const Newest = () => {
     sort: 'new',
   });
   const root = useFlip<HTMLElement>(query.data);
+  const figure = page.offset === 0 && <StampBirths />;
+  // 1つもないことは、図のほうで伝える。
+  if (query.data?.size === 0) return figure;
   return (
-    <section ref={root} class="panel" aria-label="新しいスタンプ">
-      <Load
-        query={query}
-        skeleton={
-          <ol class="stamp-wall">
-            {Array.from({ length: page.limit }, (_, index) => (
-              <li key={index} class="stamp-blank" />
-            ))}
-          </ol>
-        }
-      >
-        {(ranking) => (
-          <>
-            <Wall ranking={ranking} />
-            <Pager size={ranking.size} {...page} />
-          </>
-        )}
-      </Load>
-    </section>
+    <>
+      {figure}
+      <section ref={root} class="panel" aria-label="新しい順">
+        <Load
+          query={query}
+          skeleton={
+            <ol class="stamp-wall">
+              {Array.from({ length: page.limit }, (_, index) => (
+                <li key={index} class="stamp-blank" />
+              ))}
+            </ol>
+          }
+        >
+          {(ranking) => (
+            <>
+              <Wall ranking={ranking} />
+              <Pager size={ranking.size} {...page} />
+            </>
+          )}
+        </Load>
+      </section>
+    </>
   );
 };
 
