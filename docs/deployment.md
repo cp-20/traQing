@@ -38,6 +38,8 @@ asterion-manifestのRenovateはパッチの更新を自動で取り込むので�
 
 Renovateが、公開から3日たった更新をプルリクエストにし、CIがすべて成功したら取り込む。自動で取り込まないのは、利用者に届くパッケージのメジャー更新だけ。PostgreSQLのメジャー更新は、本番に合わせるため提案しない。
 
+イメージのダイジェストやロックファイルの更新には公開日時がないので、CIの成功だけで取り込む (`minimumReleaseAgeBehaviour`)。ロックファイルに入る間接の依存は、`bunfig.toml` の `minimumReleaseAge` で3日待つ。脆弱性の修正が公開から3日以内で、Bunに断られたときは、プルリクエストのチェックボックスでやり直す。
+
 ### 最初に1度だけ必要な設定
 
 - [Renovate](https://github.com/apps/renovate) を、このリポジトリでも有効にする。

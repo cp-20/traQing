@@ -8,6 +8,7 @@
   ],
   "timezone": "Asia/Tokyo",
   "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "internalChecksFilter": "strict",
   "automerge": true,
   "platformAutomerge": false,

@@ -134,3 +134,12 @@ test('公開するファイルに、実際のデータの規模を書かない',
   expect(files.length).toBeGreaterThan(100);
   expect(find(files, /\d ?[万億] ?(?:件|人|投稿|個)/)).toEqual([]);
 });
+
+test('依存の更新を、待つ日数を揃えたうえで、止めたままにしない', async () => {
+  // イメージのダイジェストとロックファイルの更新には公開日時がない。日時を必須にすると、Renovateは永遠に待って取り込まない。
+  // 代わりに、ロックファイルに入る間接の依存は、同じ日数だけBunが待つ。
+  const renovate = await Bun.file('renovate.json').json();
+  const bunfig = Bun.TOML.parse(await Bun.file('bunfig.toml').text()) as { install: { minimumReleaseAge?: number } };
+  expect(renovate.minimumReleaseAgeBehaviour).toBe('timestamp-optional');
+  expect(renovate.minimumReleaseAge).toBe(`${(bunfig.install.minimumReleaseAge ?? 0) / 86_400} days`);
+});

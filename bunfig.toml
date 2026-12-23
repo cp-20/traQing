@@ -1,5 +1,7 @@
 [install]
 exact = true
+# 公開から3日たっていないものを入れない。間接の依存は、Renovateが公開日時を確かめないため。
+minimumReleaseAge = 259_200
 
 [fmt]
 printWidth = 120
