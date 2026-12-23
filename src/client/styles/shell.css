@@ -107,6 +107,8 @@
 
 main {
   display: grid;
+  /* 中の重ね順を、上下の帯まで及ぼさない。 */
+  isolation: isolate;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gap);
   align-content: start;

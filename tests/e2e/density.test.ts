@@ -119,8 +119,9 @@ test('チャンネルの順位には、よく話している人の顔を、名�
           const [target, last] = [box('.target'), shown('.faces > *').at(-1)?.getBoundingClientRect()];
           const more = shown('.face-more').map((item) => ({
             count: Number(item.textContent?.replace(/[+,]/g, '')),
-            flat: item.offsetHeight - (shown('.avatar')[0]?.offsetHeight ?? 0),
-            narrow: item.offsetWidth < item.offsetHeight,
+            // 2桁までは丸にし、顔と同じくらいの大きさにする。
+            bigger: item.offsetHeight - (shown('.avatar')[0]?.offsetHeight ?? 0),
+            long: item.offsetWidth - item.offsetHeight,
             cut: item.scrollWidth > item.clientWidth,
           }));
           return {
@@ -130,7 +131,7 @@ test('チャンネルの順位には、よく話している人の顔を、名�
             over: (last?.right ?? Infinity) - (target?.right ?? 0),
             outside: (last?.bottom ?? Infinity) - row.getBoundingClientRect().bottom,
             // 名前の枠の下端は、gやjの下に出る部分の下端。顔の縁取りの広がりも、顔に含めて数える。
-            hidden: Math.max(
+            clear: Math.min(
               ...shown('.avatar').map((face) => {
                 const [, y = 0, blur = 0, spread = 0] =
                   getComputedStyle(face)
@@ -139,26 +140,34 @@ test('チャンネルの順位には、よく話している人の顔を、名�
                     ?.map(Number) ?? [];
                 const name = box('.shortened-path');
                 const top = face.getBoundingClientRect().top - blur - spread + Math.min(0, y);
-                return (name?.right ?? 0) > face.getBoundingClientRect().left ? (name?.bottom ?? Infinity) - top : 0;
+                return (name?.right ?? 0) > face.getBoundingClientRect().left
+                  ? top - (name?.bottom ?? Infinity)
+                  : Infinity;
               }),
             ),
           };
         }),
       );
       expect(rows.length, `${path} ${width}`).toBeGreaterThan(2);
-      for (const { name = '', people, more, over, outside, hidden } of rows) {
+      for (const { name = '', people, more, over, outside, clear } of rows) {
         const place = `${path} ${width} ${name}`;
         expect(name, place).toMatch(/^#/);
         expect(people, place).toBeGreaterThan(0);
         expect(over, place).toBeLessThanOrEqual(0.5);
         expect(outside, place).toBeLessThan(-1);
         expect(more.length, place).toBeLessThanOrEqual(1);
-        for (const { flat, narrow, cut } of more) expect([flat, narrow, cut], place).toEqual([0, false, false]);
+        for (const { count, bigger, long, cut } of more) {
+          expect(cut, place).toBe(false);
+          expect(bigger, place).toBeGreaterThanOrEqual(0);
+          expect(bigger, place).toBeLessThanOrEqual(2);
+          expect(count < 100 ? long : Math.min(long, 0), place).toBe(0);
+        }
         const total = people + (more[0]?.count ?? 0);
         expect(total, place).toBe(totals.get(name ?? '') ?? total);
         totals.set(name ?? '', total);
         rest += more.length;
-        expect(hidden, place).toBeLessThan(0.5);
+        // 名前と顔がくっついて見えないだけの間を空ける。スマホは行が詰まって見えやすいので、広めにする。
+        expect(clear, place).toBeGreaterThanOrEqual(width < 768 ? 3 : 1.5);
       }
     }
     expect(rest, path).toBeGreaterThan(0);

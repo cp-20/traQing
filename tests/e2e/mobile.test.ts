@@ -108,3 +108,45 @@ test('狭い画面では、長い名前を2行まで折り返し、行の高さ�
     .evaluateAll((rows) => rows.map((element) => element.getBoundingClientRect().height));
   expect(Math.max(...heights)).toBeLessThanOrEqual(48);
 });
+
+test('画面を送っても、中身が上下の帯の上に出ない', async ({ page }) => {
+  for (const path of ['/', '/channels', '/users', '/stamps', '/messages', '/groups', '/users/alice']) {
+    await open(page, path);
+    const above = await page.evaluate(() => {
+      const found = new Set<string>();
+      const bars = [...document.querySelectorAll('.topbar, .tabbar')].map(
+        (bar) => [bar, bar.getBoundingClientRect()] as const,
+      );
+      for (let top = 0; top < Math.min(2400, document.documentElement.scrollHeight); top += 23) {
+        scrollTo({ top, behavior: 'instant' });
+        for (const [bar, { left, right, top: y, height }] of bars)
+          for (let x = left + 6; x < right; x += 12) {
+            const element = document.elementFromPoint(x, y + height / 3);
+            if (element && !bar.contains(element)) found.add(element.outerHTML.slice(0, 120));
+          }
+      }
+      return [...found];
+    });
+    expect(above, path).toEqual([]);
+  }
+});
+
+test('検索の候補の上に、下の一覧の中身が出ない', async ({ page }) => {
+  // 人数の多い順に並べ、重なり合う顔の上に候補を出す。
+  await open(page, '/groups?sort=size');
+  await page.locator('main').getByRole('combobox').fill('a');
+  const hits = page.locator('main .search-hits');
+  await expect(hits.getByRole('option').first()).toBeVisible();
+  const above = await hits.evaluate((list) => {
+    const { left, right, top, bottom } = list.getBoundingClientRect();
+    const found = new Set<string>();
+    for (let y = top + 4; y < bottom; y += 6)
+      for (let x = left + 4; x < right; x += 6) {
+        const element = document.elementFromPoint(x, y);
+        if (element && !list.contains(element) && !element.closest('.tabbar'))
+          found.add(element.outerHTML.slice(0, 120));
+      }
+    return [...found];
+  });
+  expect(above).toEqual([]);
+});
