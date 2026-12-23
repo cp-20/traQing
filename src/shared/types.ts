@@ -10,6 +10,7 @@ export type Me = UserRef;
 
 export type RankingKind = 'poster' | 'channel' | 'giver' | 'receiver' | 'stampChannel' | 'stamp';
 export type CurrentKind = 'members' | 'groups' | 'taggedUsers' | 'tags' | 'subscribers';
+export type MapKind = RankingKind | 'groups' | 'taggedUsers' | 'subscribers';
 // 件数の多い順、前の期間から増えた件数の多い順、新しく作られた順。
 export type Sort = 'count' | 'rise' | 'new';
 
@@ -42,18 +43,17 @@ export type Ranking = {
   total: number;
   // 1位の件数。棒の長さの基準にする。
   max: number;
-  // 大きさで件数を表す図での、行ごとの位置。
-  places?: Placed[];
 };
 
-// チャンネルの地図の1区画。下の階層があればnodesに入れ子で並べ、件数はその合計にする。
-// restは、1マスにまとめた残りのチャンネルの数。そのときのpathは、まとめた階層を指す。
+// 地図の1区画。下の階層があればnodesに入れ子で並べ、件数はその合計にする。userとstampは、マスに描く絵。
+// restは、1マスにまとめた残りの数。そのときのpathは、まとめた階層を指す。
 // shortは、間の階層を省いて描くときに、省いた階層の名前を略すのに使う (ChannelRefと同じ)。
-export type MapNode = Compared & Placed & { path: string; short?: string; rest?: number; nodes?: MapNode[] };
-// pathは、見ている階層。全体のときはnullになる。
-export type ChannelMap = Compared & { path: string | null; nodes: MapNode[] };
+export type MapNode = Compared &
+  Placed & { path: string; short?: string; rest?: number; nodes?: MapNode[]; user?: UserRef; stamp?: StampRef };
+// pathは、見ている階層。全体のときはnullになる。ユーザーの階層は学年で、グループの名前に@を付けたもの。
+export type MapView = Compared & { path: string | null; nodes: MapNode[] };
 
-// 順位に並ぶチャンネルごとの、件数の多い人の上位と、全員の数。
+// 順位に並ぶもの (チャンネルかスタンプ) ごとの、件数の多い人の上位と、全員の数。
 export type People = { users: UserRef[]; size: number };
 export type PeopleView = Record<string, People>;
 
@@ -98,7 +98,10 @@ export type StampView = { stamp: StampRef; creator: UserRef | null };
 
 export type LifetimeView = Partial<Record<'posts' | 'stamps' | 'given' | 'received' | 'subscribers', Lifetime>>;
 export type GroupView = { group: GroupRef; description: string; members: UserRef[]; admins: string[] };
-export type GroupsView = { rows: { group: GroupRef; count: number; members: UserRef[] }[]; size: number };
+// 人の集まりの一覧。membersは、よく投稿している人から数人だけ。
+// similarは、番号だけが違うために1つにまとめた、ほかのタグの数。
+export type Gathering = { name: string; count: number; members: UserRef[]; similar?: number };
+export type GatheringsView = { rows: Gathering[]; size: number };
 
 export type SearchHit = Target & { ref: NonNullable<Target['ref']> };
 

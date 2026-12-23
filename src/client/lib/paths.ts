@@ -29,5 +29,6 @@ export const targetName = (target: Target): string => {
   if (target.type === 'user') return target.ref.displayName;
   if (target.type === 'channel') return `#${target.ref.path}`;
   if (target.type === 'stamp') return `:${target.ref.name}:`;
+  if (target.type === 'group') return `@${target.ref.name}`;
   return target.ref.name;
 };

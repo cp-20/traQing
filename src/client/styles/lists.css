@@ -1,5 +1,4 @@
 /* 一覧の画面の図。サーバーが割合で決めた場所に置くので、広い画面と狭い画面の両方の場所を持つ。 */
-.face,
 .map-group,
 .map-cell {
   position: absolute;
@@ -13,27 +12,6 @@
     left: var(--nx);
     width: var(--nw);
     height: var(--nh);
-  }
-}
-
-/* 縦横比は、サーバーの配置の計算 (views.tsのshapes) と揃える。 */
-.crowd-faces {
-  position: relative;
-  aspect-ratio: 2.9;
-}
-
-.face {
-  border-radius: 50%;
-
-  img {
-    width: 100%;
-    height: 100%;
-    background: var(--fill);
-  }
-
-  &[data-pointed] {
-    z-index: 1;
-    outline: 3px solid var(--accent);
   }
 }
 
@@ -264,52 +242,120 @@
     outline: 2px solid var(--text);
     outline-offset: -2px;
   }
+
+  /* 顔でマスを埋め、広いマスでは下の端に名前と件数の帯を重ねる。 */
+  &[data-picture='user'] {
+    background: var(--fill) padding-box;
+
+    .avatar {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 0;
+    }
+
+    > span {
+      position: absolute;
+      inset: auto 0 0;
+      display: none;
+      gap: 6px;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 4px 8px;
+      background: color-mix(in oklab, var(--surface) 88%, transparent);
+
+      @container (width >= 72px) and (height >= 80px) {
+        display: flex;
+      }
+    }
+
+    b {
+      -webkit-line-clamp: 1;
+    }
+
+    small {
+      display: none;
+
+      @container (width >= 120px) and (height >= 80px) {
+        display: block;
+      }
+    }
+  }
+
+  /* 絵は形が違うので、切り抜かずに全体を見せる。 */
+  &[data-picture='stamp'] > span {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    gap: 2px;
+    place-items: center;
+    height: 100%;
+    padding: 14%;
+
+    .stamp {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    > :is(b, small) {
+      display: none;
+      max-width: 100%;
+    }
+
+    @container (width >= 56px) and (height >= 72px) {
+      grid-template-rows: minmax(0, 1fr) auto;
+      padding: 10px 8px 6px;
+
+      > small {
+        display: block;
+      }
+    }
+
+    @container (width >= 112px) and (height >= 112px) {
+      grid-template-rows: minmax(0, 1fr) auto auto;
+
+      > b {
+        display: block;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
 }
 
-/* 上位ほど大きく置き、残りの隙間を小さいもので埋める。 */
 .stamp-wall {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   grid-auto-rows: 124px;
-  grid-auto-flow: dense;
   gap: 8px;
 
   li {
     min-width: 0;
   }
 
-  [data-size='144'] {
-    grid-row: span 2;
-    grid-column: span 2;
-    font-size: 1.375rem;
-
-    .change {
-      font-size: 0.875rem;
-    }
-
-    .stamp {
-      margin-bottom: 8px;
-    }
-  }
-
-  /* 絵の大きさが違っても、隣どうしの件数の高さを揃える。行の高さを決めておき、件数が後から届いても絵を動かさない。 */
-  li > * {
+  a {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) 1.625em 1.5em;
-    align-items: end;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     justify-items: center;
     height: 100%;
-    padding-bottom: 8px;
+    padding: 12px 8px 10px;
+    font-size: 0.8125rem;
+    text-align: center;
     border-radius: 12px;
+
+    &:hover {
+      background: var(--fill);
+    }
+
+    > * {
+      max-width: 100%;
+    }
   }
 
-  a:hover {
-    background: var(--fill);
-  }
-
-  strong {
+  small {
     font-variant-numeric: tabular-nums;
-    line-height: 1.3;
+    color: var(--muted);
   }
 }
 
@@ -350,36 +396,47 @@
   }
 }
 
-.group-cards {
+/* 人の集まりを、名前と顔だけの低い札にして詰める。 */
+.cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
+  gap: 8px;
+
+  > li {
+    min-width: 0;
+  }
 }
 
-.group-card {
+.card {
   display: grid;
-  grid-template-rows: 1fr auto;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: end;
-  height: 142px;
-  padding: 26px 20px 20px;
+  gap: 8px;
+  align-content: center;
+  height: 80px;
+  padding: 0 16px;
+  border-radius: 12px;
 
-  strong {
-    grid-column: 1 / -1;
-    align-self: start;
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    font-size: 1rem;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
+  /* 並べきれなかった人数の丸は、顔と同じ大きさにする。 */
+  --more: 24px;
+  --more-text: 0.625rem;
 
   &:is(a):hover {
     border-color: var(--line-strong);
   }
+
+  &[aria-current] {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .face-more[data-narrow] {
+    display: none;
+  }
+}
+
+.card-more {
+  height: 24px;
+  font-size: 0.8125rem;
+  color: var(--muted);
 }
 
 /* 顔を少しずつ重ねて、集まりに見せる。 */
@@ -403,66 +460,7 @@
   }
 }
 
-.group-count {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  height: 32px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--secondary);
-}
-
-.tag-cloud {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 0;
-
-  &.bone {
-    min-height: 440px;
-  }
-
-  a {
-    display: inline-flex;
-    gap: 6px;
-    align-items: baseline;
-    padding: 4px 12px;
-    font-size: calc(0.875rem + var(--size) * 1.75rem);
-    font-weight: 600;
-    line-height: 1.3;
-    text-align: center;
-    color: color-mix(in oklab, var(--accent) calc(var(--size) * 100%), var(--secondary));
-    border-radius: 12px;
-
-    &:hover {
-      background: var(--fill);
-    }
-
-    &[aria-current] {
-      color: var(--on-accent);
-      background: var(--accent);
-    }
-  }
-
-  small {
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-
-    [aria-current] > & {
-      color: inherit;
-    }
-  }
-}
-
 @media (width < 48rem) {
-  .crowd-faces {
-    aspect-ratio: 0.95;
-  }
-
   .map-roots {
     aspect-ratio: 0.66;
   }
@@ -473,14 +471,41 @@
   }
 
   /* 押すとそのまま個別の画面へ移るので、狭い画面では出さない。 */
-  :is(.crowd-faces, .map-stage) > .tip {
+  .map-stage > .tip {
     display: none;
   }
 
   .stamp-wall {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: 124px;
     gap: 4px;
+
+    a {
+      padding-inline: 4px;
+    }
+  }
+
+  /* 名前の右に顔を並べて、1行に収める。 */
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    height: 52px;
+
+    .faces > [title]:nth-child(n + 6),
+    .face-more:not([data-narrow]) {
+      display: none;
+    }
+
+    .faces > [title]:nth-child(5) .avatar {
+      box-shadow: none;
+    }
+
+    .face-more[data-narrow] {
+      display: grid;
+    }
   }
 
   .stamp-choices {
@@ -506,6 +531,10 @@
     .map-cells > * {
       pointer-events: none;
     }
+  }
+
+  .map-cell {
+    border-radius: 4px;
   }
 
   .map-cell > span {

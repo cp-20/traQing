@@ -27,6 +27,9 @@ export type Directory = {
   channelByPath: (path: string) => ChannelRef | undefined;
   stampByName: (name: string) => StampEntry | undefined;
   groupByName: (name: string) => UserGroup | undefined;
+  // ユーザーのIDから、一覧で分ける区画の名前。
+  sections: Map<string, string>;
+  sectionByName: (name: string) => string | undefined;
 };
 
 export const userRef = ({
@@ -86,6 +89,16 @@ const channelPaths = (channels: Channel[]) => {
   return paths;
 };
 
+// 学年ごとに分ける。1人は1つの学年のグループにだけ入っている。
+const sectionsOf = (users: User[], groups: UserGroup[]) => {
+  const grades = new Map(
+    groups
+      .filter(({ type }) => type === 'grade')
+      .flatMap(({ name, members }) => members.map(({ id }) => [id, `@${name}`] as const)),
+  );
+  return new Map(users.map(({ id, bot }) => [id, bot ? 'Bot' : (grades.get(id) ?? 'その他')]));
+};
+
 export const buildDirectory = (
   users: User[],
   channels: Channel[],
@@ -105,6 +118,7 @@ export const buildDirectory = (
       ({ id, name, fileId, creatorId, createdAt }) => [id, { id, name, fileId, creatorId, createdAt }] as const,
     ),
   );
+  const sections = sectionsOf(users, groups);
   return {
     users: userMap,
     icons: new Map(users.map((user) => [user.id, user.iconFileId])),
@@ -115,6 +129,8 @@ export const buildDirectory = (
     channelByPath: byName([...channelMap.values()].map((channel) => [channel.path, channel] as const)),
     stampByName: byName([...stampMap.values()].map((stamp) => [stamp.name, stamp] as const)),
     groupByName: byName(groups.map((group) => [group.name, group] as const)),
+    sections,
+    sectionByName: byName([...new Set(sections.values())].map((section) => [section, section] as const)),
   };
 };
 

@@ -1,85 +1,100 @@
 import { formatCount } from '@/shared/format';
-import { hasPrevious } from '@/shared/period';
 import { filterParams } from '@/shared/queries';
 import type { Ranking } from '@/shared/types';
 import { useApp, useHref, useTitle } from '../lib/app-context';
 import { navigate } from '../lib/navigation';
-import { targetName, targetPath } from '../lib/paths';
+import { stampPath, targetPath } from '../lib/paths';
 import { useQuery } from '../lib/query';
 import { useFlip } from '../lib/use-flip';
-import { usePage } from '../lib/use-search-state';
+import { usePage, useSearchState } from '../lib/use-search-state';
+import { Explorer } from '../ui/explorer';
 import { Stamp } from '../ui/image';
-import { Empty, Load } from '../ui/load';
+import { Load } from '../ui/load';
 import { Pager } from '../ui/pager';
-import { Change } from '../ui/ranking';
 import { SearchBox } from '../ui/search';
-import { useSort } from '../ui/sort';
+import { type Option, Segmented } from '../ui/tabs';
 
-// 1ページ目の上位は大きく見せる。順位で大きさを決めるので、届く前から場所が決まる。
-const sizeOf = (index: number, first: boolean) => (!first ? 48 : index < 4 ? 144 : index < 12 ? 72 : 48);
+type View = 'used' | 'new';
 
-const Wall = ({ ranking, first }: { ranking: Ranking; first: boolean }) => {
+const views: Option<View>[] = [
+  { value: 'used', label: '使われた数', icon: 'smile' },
+  { value: 'new', label: '新しい', icon: 'clock' },
+];
+
+const Wall = ({ ranking }: { ranking: Ranking }) => {
   const href = useHref();
   return (
     <ol class="stamp-wall">
-      {ranking.rows.map((row, index) => {
-        const { target, count, previous } = row;
-        const size = sizeOf(index, first);
-        const path = targetPath(target);
-        const content = (
-          <>
-            <Stamp stamp={target.type === 'stamp' ? target.ref : null} size={size} />
-            <strong>{formatCount(count)}</strong>
-            <Change count={count} previous={previous} />
-          </>
-        );
-        return (
-          <li key={target.id} data-key={target.id} data-size={size} title={targetName(target)}>
-            {path ? <a href={href(path)}>{content}</a> : <span>{content}</span>}
-          </li>
-        );
-      })}
+      {ranking.rows.map(
+        ({ target, count }) =>
+          target.type === 'stamp' &&
+          target.ref && (
+            <li key={target.id} data-key={target.id}>
+              <a href={href(stampPath(target.ref.name))} title={target.ref.name}>
+                <Stamp stamp={target.ref} size={56} />
+                <span class="text-clip">{target.ref.name}</span>
+                <small>{formatCount(count)}</small>
+              </a>
+            </li>
+          ),
+      )}
     </ol>
   );
 };
 
-const StampsPage = () => {
+// まだ使われていないものもあるので、順位ではなく絵を並べる。
+const Newest = () => {
   const { filter } = useApp();
-  const href = useHref();
   const page = usePage(96);
-  const { sort, control } = useSort(['count', 'rise', 'new'], hasPrevious(filter.period));
-  const first = page.offset === 0 && sort !== 'new';
   const query = useQuery('ranking', {
     ...filterParams(filter),
     limit: page.limit,
     offset: page.offset,
     kind: 'stamp',
-    sort,
+    sort: 'new',
   });
   const root = useFlip<HTMLElement>(query.data);
+  return (
+    <section ref={root} class="panel" aria-label="新しいスタンプ">
+      <Load
+        query={query}
+        skeleton={
+          <ol class="stamp-wall">
+            {Array.from({ length: page.limit }, (_, index) => (
+              <li key={index} class="stamp-blank" />
+            ))}
+          </ol>
+        }
+      >
+        {(ranking) => (
+          <>
+            <Wall ranking={ranking} />
+            <Pager size={ranking.size} {...page} />
+          </>
+        )}
+      </Load>
+    </section>
+  );
+};
+
+const StampsPage = () => {
+  const href = useHref();
+  const { search, update } = useSearchState();
+  const view = views.find(({ value }) => value === search.get('by'))?.value ?? 'used';
   useTitle('スタンプ');
   return (
     <>
       <header id="page-header" class="toolbar">
         <h1 class="sr-only">スタンプ</h1>
-        {control}
+        <Segmented
+          label="並べ方"
+          value={view}
+          options={views}
+          onChange={(by) => update({ by: by === 'used' ? undefined : by, sort: undefined, page: undefined })}
+        />
         <SearchBox type="stamp" onSelect={(hit) => void navigate(href(targetPath(hit) ?? '/stamps'))} />
       </header>
-      <section ref={root} class="panel" aria-label="使われたスタンプ">
-        <Load
-          query={query}
-          skeleton={
-            <ol class="stamp-wall">
-              {Array.from({ length: page.limit }, (_, index) => (
-                <li key={index} data-size={sizeOf(index, first)} class="stamp-blank" />
-              ))}
-            </ol>
-          }
-        >
-          {(ranking) => (ranking.rows.length === 0 ? <Empty /> : <Wall ranking={ranking} first={first} />)}
-        </Load>
-        {query.data && <Pager size={query.data.size} {...page} />}
-      </section>
+      {view === 'used' ? <Explorer kind="stamp" /> : <Newest />}
     </>
   );
 };

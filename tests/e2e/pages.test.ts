@@ -17,7 +17,7 @@ const pages = [
   ['/channels/gps/times/alice', '#gps/times/alice'],
   ['/channels/team/SysAd/とても長い名前のチャンネルで折り返しや省略を確かめる', '#team/SysAd/とても長い'],
   ['/stamps', 'スタンプ'],
-  ['/stamps?sort=new', 'スタンプ'],
+  ['/stamps?by=new', 'スタンプ'],
   ['/stamps/iine', ':iine:'],
   ['/stamps/a-very-long-stamp-name-for-layout', ':a-very-long-stamp-name-for-layout:'],
   ['/messages', 'スタンプの多い投稿'],

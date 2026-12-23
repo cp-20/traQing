@@ -1,73 +1,13 @@
 import type { Box } from '@/shared/types';
 
-// 図を描く領域の縦横比。広い画面と狭い画面で変える。CSS (lists.css) と揃える。
-export const shapes = {
-  crowd: { wide: 2.9, narrow: 0.95 },
-  map: { wide: 2, narrow: 0.66 },
-};
+// 地図を描く領域の縦横比。広い画面と狭い画面で変える。CSS (lists.css) と揃える。
+export const mapAspects = { wide: 2, narrow: 0.66 };
 
 // 地図を描く幅の目安。見出しの高さが占める割合を見積もるのに使う。
 export const mapWidths = { wide: 1088, narrow: 312 };
 
 // 地図の見出しと余白の大きさ (px)。これより小さい区画では見出しを省く。CSS (lists.css) と揃える。
 export const mapFrame = { label: 24, padding: 4, minWidth: 64, minHeight: 56 };
-
-// 円を、中心に近い場所から順に、重ならないように詰める。値は大きい順に渡す。
-// 返すのは、横をaspect、縦を1とした領域に収めたときの位置。
-export const packCircles = (values: number[], aspect: number, gap = 0.035): Box[] => {
-  const placed: { x: number; y: number; r: number }[] = [];
-  const largest = Math.sqrt(values[0] ?? 1) || 1;
-  for (const value of values) {
-    // 差が大きすぎると顔が見えなくなるので、半径に下限を置く。
-    const r = Math.max(0.16, Math.sqrt(Math.max(0, value)) / largest);
-    placed.push({ ...nearestSpot(placed, r + gap, aspect), r });
-  }
-  const left = Math.min(...placed.map(({ x, r }) => x - r));
-  const right = Math.max(...placed.map(({ x, r }) => x + r));
-  const top = Math.min(...placed.map(({ y, r }) => y - r));
-  const bottom = Math.max(...placed.map(({ y, r }) => y + r));
-  const scale = Math.min(aspect / (right - left), 1 / (bottom - top));
-  const marginX = (aspect - (right - left) * scale) / 2;
-  const marginY = (1 - (bottom - top) * scale) / 2;
-  return placed.map(({ x, y, r }) =>
-    percent((x - r - left) * scale + marginX, (y - r - top) * scale + marginY, 2 * r * scale, 2 * r * scale, aspect, 1),
-  );
-};
-
-const nearestSpot = (placed: { x: number; y: number; r: number }[], r: number, aspect: number) => {
-  if (placed.length === 0) return { x: 0, y: 0 };
-  let best = { x: 0, y: 0 };
-  let distance = Infinity;
-  const consider = (x: number, y: number) => {
-    // 横長の領域では横へ広がるように、縦の遠さを重くみる。
-    const candidate = Math.hypot(x / aspect, y);
-    if (candidate >= distance) return;
-    for (const other of placed) if (Math.hypot(x - other.x, y - other.y) < r + other.r - 1e-6) return;
-    best = { x, y };
-    distance = candidate;
-  };
-  placed.forEach((a, index) => {
-    if (index === 0) {
-      consider(a.x + a.r + r, a.y);
-      consider(a.x - a.r - r, a.y);
-    }
-    // 2つの円の両方に接する場所を試す。
-    for (const b of placed.slice(0, index)) {
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy);
-      const toA = a.r + r;
-      const toB = b.r + r;
-      if (d > toA + toB) continue;
-      const along = (toA * toA - toB * toB + d * d) / (2 * d);
-      const height = Math.sqrt(Math.max(0, toA * toA - along * along));
-      for (const side of [1, -1]) {
-        consider(a.x + (dx * along - side * dy * height) / d, a.y + (dy * along + side * dx * height) / d);
-      }
-    }
-  });
-  return best;
-};
 
 const round = (value: number) => Math.round(value * 100) / 100;
 const percent = (x: number, y: number, width: number, height: number, w: number, h: number): Box => [
@@ -116,7 +56,39 @@ export const squarify = (values: number[], aspect: number): Box[] => {
   return boxes;
 };
 
-type Tree = { count: number; nodes?: Tree[] };
+// 図の中の一部に収める。
+const inside = (boxes: Box[], [left, top, width, height]: Box): Box[] =>
+  boxes.map(([x, y, w, h]) => [
+    round(left + (x * width) / 100),
+    round(top + (y * height) / 100),
+    round((w * width) / 100),
+    round((h * height) / 100),
+  ]);
+const flip = (boxes: Box[]): Box[] => boxes.map(([x, y, width, height]) => [y, x, height, width]);
+
+// まとめた残りを、右下の隅に正方形に近い形で置く。
+// 大きい順の列の最後に混ぜると、残りが手前のマスより大きいときに、手前のマスが細くつぶれる。
+export const squarifyWithRest = (values: number[], rest: number, aspect: number): Box[] => {
+  if (values.length === 0 || rest <= (values.at(-1) ?? 0) * 1.5) return squarify([...values, rest], aspect);
+  if (aspect < 1) return flip(squarifyWithRest(values, rest, 1 / aspect));
+  const total = values.reduce((sum, value) => sum + value, rest);
+  const area = (value: number) => (value / total) * aspect;
+  // 右の端に列を作り、小さいマスから順に残りの上へ積む。列の幅が残りの一辺と同じくらいになるまで入れる。
+  // 残りだけで列が十分に太いときは、上に積むと、そのマスのほうが細くなる。
+  let from = values.length;
+  let column = area(rest);
+  const wanted = column < 0.4 ? Math.sqrt(column) : 0;
+  while (from > 0 && column < wanted) column += area(values[--from] ?? 0);
+  const above = 1 - area(rest) / column;
+  const left = 100 - (column / aspect) * 100;
+  return [
+    ...inside(squarify(values.slice(0, from), aspect - column), [0, 0, left, 100]),
+    ...inside(squarify(values.slice(from), column / above), [left, 0, 100 - left, above * 100]),
+    ...inside([[0, 0, 100, 100]], [left, above * 100, 100 - left, 100 - above * 100]),
+  ];
+};
+
+type Tree = { count: number; rest?: number; nodes?: Tree[] };
 
 // 入れ子の長方形。それぞれの位置は、1つ外側の区画から見出しと余白を除いた範囲に対する割合で返す。
 export const nest = <T extends Tree>(
@@ -125,10 +97,11 @@ export const nest = <T extends Tree>(
   height: number,
   assign: (tree: T, box: Box) => void,
 ): void => {
-  const boxes = squarify(
-    trees.map(({ count }) => count),
-    Math.max(1, width) / Math.max(1, height),
-  );
+  const aspect = Math.max(1, width) / Math.max(1, height);
+  const values = trees.map(({ count }) => count);
+  const boxes = trees.at(-1)?.rest
+    ? squarifyWithRest(values.slice(0, -1), values.at(-1) ?? 0, aspect)
+    : squarify(values, aspect);
   trees.forEach((tree, index) => {
     const box = boxes[index] ?? [0, 0, 0, 0];
     assign(tree, box);

@@ -27,19 +27,17 @@ test('期間を選ぶ操作は、親指の届く大きさで画面に収まる',
 });
 
 test('押せるものの大きさは、24px四方を下回らない', async ({ page }) => {
-  for (const path of ['/', '/users', '/stamps', '/groups', '/users/alice', '/messages']) {
+  for (const path of ['/', '/users', '/stamps', '/stamps?by=new', '/groups', '/tags', '/users/alice', '/messages']) {
     await open(page, path);
     const small = await page.evaluate(() =>
-      [...document.querySelectorAll('button, input, .tabbar a, .rows a, .face, .stamp-wall a, .group-card')].flatMap(
-        (element) => {
-          // 入力欄は、囲んでいるラベルのどこを押してもよい。
-          const { width, height } = (element.closest('label') ?? element).getBoundingClientRect();
-          const inText = element.closest('.markdown-body, .calendar');
-          return width && !inText && (width < 24 || height < 24)
-            ? [`${element.outerHTML.slice(0, 100)} ${width}x${height}`]
-            : [];
-        },
-      ),
+      [...document.querySelectorAll('button, input, .tabbar a, .rows a, .stamp-wall a, .card')].flatMap((element) => {
+        // 入力欄は、囲んでいるラベルのどこを押してもよい。
+        const { width, height } = (element.closest('label') ?? element).getBoundingClientRect();
+        const inText = element.closest('.markdown-body, .calendar');
+        return width && !inText && (width < 24 || height < 24)
+          ? [`${element.outerHTML.slice(0, 100)} ${width}x${height}`]
+          : [];
+      }),
     );
     expect(small).toEqual([]);
   }

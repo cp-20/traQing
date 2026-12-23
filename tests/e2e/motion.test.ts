@@ -57,7 +57,7 @@ test.describe('動きを付けるとき', () => {
       const key = row()?.dataset.key;
       const top = () => document.querySelector(`.rows [data-key="${key}"]`)?.getBoundingClientRect().top;
       const press = (name: string) =>
-        document.querySelector<HTMLInputElement>(`.toolbar input[value="${name}"]`)?.click();
+        document.querySelector<HTMLInputElement>(`.panel-header input[value="${name}"]`)?.click();
       press('rise');
       let last = top();
       let largest = 0;
@@ -80,7 +80,7 @@ test.describe('動きを付けるとき', () => {
     await settled(page);
     const seen = await page.evaluate(async () => {
       const names: string[] = [];
-      document.querySelectorAll<HTMLElement>('.face')[2]?.click();
+      document.querySelectorAll<HTMLElement>('.map-cell[data-picture]')[2]?.click();
       for (let frame = 0; frame < 60; frame++) {
         await new Promise(requestAnimationFrame);
         for (const { effect } of document.getAnimations()) {
@@ -165,7 +165,7 @@ test.describe('動きを付けるとき', () => {
   test('画面が動いている間も、次の操作を受け付ける', async ({ page, log }) => {
     await open(page, '/users?period=all');
     await settled(page);
-    await page.locator('.face').first().click();
+    await page.locator('.map-cell[data-picture]').first().click();
     await expect(page).toHaveURL(/\/users\/\w+/);
     await page.locator('.sidebar').getByRole('link', { name: 'タグ' }).click({ timeout: 1000 });
     await expect(page).toHaveURL(/\/tags/);
@@ -204,7 +204,7 @@ test('動きを減らす設定では、何も動かさずに切り替える', as
   await watch();
   await page.locator('.sidebar').getByRole('radio', { name: 'ダーク' }).check();
   await watch();
-  await page.locator('.face').first().click();
+  await page.locator('.map-cell[data-picture]').first().click();
   await watch();
   await expect(page).toHaveURL(/\/users\/\w+/);
   await open(page, '/channels?period=all');

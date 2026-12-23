@@ -159,7 +159,7 @@
 
 /* 小さな文字は、画像や帯より軽く見える。文字から始まるパネルは、上を横より少し広く取らないと詰まって見える。 */
 .activity-main,
-.channel-map,
+.area-map,
 .coverage,
 .recap-totals {
   padding-top: calc(var(--inset) + 6px);
@@ -1236,9 +1236,11 @@
     }
   }
 
-  .toolbar > .search-box {
+  .toolbar > .search-box,
+  .toolbar > .segmented ~ .search-box {
     flex: 1 1 112px;
     width: auto;
+    max-width: none;
   }
 
   .toolbar {
