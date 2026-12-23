@@ -1,0 +1,571 @@
+.icon {
+  flex: none;
+}
+
+.avatar {
+  flex: none;
+  border-radius: 50%;
+}
+
+.stamp {
+  flex: none;
+  object-fit: contain;
+}
+
+.image-missing {
+  flex: none;
+  background: var(--fill-strong);
+  border-radius: 50%;
+}
+
+.button,
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  white-space: nowrap;
+  border-radius: 8px;
+
+  &:hover:not(:disabled) {
+    background: var(--fill);
+  }
+
+  &:disabled {
+    color: var(--muted);
+    opacity: 0.5;
+  }
+}
+
+.button {
+  padding: 0 14px;
+  font-weight: 500;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.icon-button {
+  width: 36px;
+  color: var(--secondary);
+}
+
+.expand {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+  border-radius: 8px;
+
+  &:hover {
+    background: var(--fill);
+  }
+
+  svg {
+    transition: rotate var(--move) var(--ease);
+  }
+
+  &[aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+}
+
+.badge {
+  padding: 1px 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--secondary);
+  background: var(--fill-strong);
+  border-radius: 4px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  /* 残りがあるときは1行に収める。長い名前は、開くまで途中で省略する。 */
+  &[data-folded][data-more] {
+    flex-wrap: nowrap;
+
+    > a.chip {
+      flex: 0 1 auto;
+      min-width: 48px;
+    }
+
+    > .chip-more {
+      flex: none;
+    }
+  }
+}
+
+/* 上下に並べたときに、中身の左端が揃う幅にする。 */
+.chips-label {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  width: 80px;
+  height: 32px;
+  font-size: 0.8125rem;
+  color: var(--secondary);
+}
+
+.chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  color: var(--secondary);
+  background: var(--fill);
+  border-radius: 8px;
+
+  &:is(a, button):hover {
+    background: var(--fill-strong);
+  }
+}
+
+.chip-more {
+  font-variant-numeric: tabular-nums;
+
+  > svg {
+    margin-right: -4px;
+  }
+}
+
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--fill);
+  border-radius: 10px;
+
+  label {
+    position: relative;
+    flex: 1 0 auto;
+    cursor: pointer;
+  }
+
+  .thumb {
+    position: absolute;
+    inset: 0;
+    background: light-dark(#ffffff, #3a4148);
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 1px 2px light-dark(rgb(23 32 42 / 0.08), rgb(0 0 0 / 0.3));
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    appearance: none;
+    z-index: 1;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+
+  label > span {
+    position: relative;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 14px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--secondary);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  label:hover > span,
+  :checked ~ span {
+    color: var(--text);
+  }
+}
+
+.switch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 40px;
+  color: var(--secondary);
+  white-space: nowrap;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 32px;
+    height: 20px;
+    padding: 2px;
+    appearance: none;
+    cursor: pointer;
+    background: light-dark(#7d8791, #6d7680);
+    border-radius: 10px;
+
+    &::before {
+      display: block;
+      width: 16px;
+      height: 16px;
+      content: '';
+      background: #fff;
+      border-radius: 50%;
+      transition: transform var(--move) var(--ease);
+    }
+
+    &:checked {
+      background: var(--accent);
+
+      &::before {
+        transform: translateX(12px);
+      }
+    }
+  }
+}
+
+.filter-bar {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+
+.period {
+  position: relative;
+  display: flex;
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+
+  > .icon-button {
+    width: 32px;
+  }
+}
+
+.period-button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-width: 136px;
+  height: 36px;
+  padding: 0 8px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 8px;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--fill);
+  }
+
+  svg {
+    color: var(--muted);
+  }
+}
+
+.period-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  gap: 16px;
+  width: min(344px, 100vw - 32px);
+  padding: 16px;
+  background: var(--float);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+  /* 開いたボタンのあるほうから広がる。 */
+  transform-origin: top;
+  transition:
+    opacity 0.15s,
+    transform 0.25s var(--ease);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.period-presets,
+.period-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.period-months {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.period-year {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+
+  .choice {
+    padding: 0 16px;
+    font-weight: 600;
+  }
+}
+
+.choice {
+  display: inline-grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 8px;
+
+  &:hover:not(:disabled) {
+    background: var(--fill);
+  }
+
+  &:disabled {
+    color: var(--muted);
+    opacity: 0.5;
+  }
+
+  &[aria-pressed='true'] {
+    font-weight: 600;
+    color: var(--on-accent);
+    background: var(--accent);
+  }
+}
+
+.period-custom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+
+  .button {
+    grid-column: 1 / -1;
+  }
+}
+
+.synced {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+input[type='date'],
+.field select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+}
+
+.search-button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  color: var(--muted);
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+kbd {
+  padding: 0 6px;
+  margin-left: 48px;
+  font: inherit;
+  font-size: 0.75rem;
+  background: var(--fill);
+  border-radius: 4px;
+}
+
+.search-dialog {
+  width: min(560px, 100vw - 32px);
+  max-height: 80dvh;
+  margin-top: 12dvh;
+  overflow: visible;
+  background: var(--float);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+
+  &::backdrop {
+    background: rgb(12 18 24 / 0.4);
+  }
+
+  .search-input {
+    height: 52px;
+    background: none;
+    border: 0;
+
+    &:focus-within {
+      outline: none;
+    }
+  }
+
+  .search-hits {
+    position: static;
+    margin-top: 0;
+    max-height: calc(80dvh - 52px);
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+.search-box {
+  position: relative;
+  width: 256px;
+  min-width: 0;
+  max-width: 100%;
+
+  .search-dialog & {
+    width: 100%;
+  }
+}
+
+.search-input {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+
+  &:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    /* 16px未満だと、iOSで入力欄を選んだときに画面が拡大される。 */
+    font-size: 1rem;
+    color: var(--text);
+    background: none;
+    border: 0;
+    outline: none;
+
+    &::placeholder {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+  }
+}
+
+.search-hits {
+  position: absolute;
+  z-index: 3;
+  width: 100%;
+  max-height: 60dvh;
+  padding: 8px;
+  margin-top: 8px;
+  overflow-y: auto;
+  background: var(--float);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+
+  button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    height: 48px;
+    padding: 0 8px;
+    text-align: left;
+    border-radius: 8px;
+
+    &[aria-selected='true'] {
+      background: var(--fill);
+    }
+  }
+}
+
+.search-type {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.notice {
+  display: grid;
+  gap: 12px;
+  place-items: center;
+  padding: 40px 16px;
+  color: var(--secondary);
+  text-align: center;
+}
+
+.search-hits .notice {
+  padding: 16px;
+}
+
+/* 押した手応え。触れたときの強調には動きを付けない。1つずつ遅れて消えると、指しているものを追いかけているように見える。 */
+:is(.button, .icon-button, .chip, .choice, .scope, .stamp-choice, .stamp-wall a) {
+  transition: scale 0.2s var(--ease);
+
+  &:active:not(:disabled) {
+    scale: 0.95;
+    transition-duration: 0s;
+  }
+}
+
+@media (width < 64rem) {
+  .search-button {
+    margin-left: auto;
+  }
+}
+
+@media (width < 80rem) {
+  .synced {
+    display: none;
+  }
+}
+
+@media (width < 48rem) {
+  .filter-bar {
+    justify-content: space-between;
+    width: 100%;
+    padding-bottom: 8px;
+  }
+
+  .period-panel {
+    right: auto;
+    left: 0;
+  }
+}

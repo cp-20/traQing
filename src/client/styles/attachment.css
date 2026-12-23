@@ -1,0 +1,430 @@
+/* 寸法は本家 (traQ_S-UIのMessageFileList、MessageFileSummary、MessageOgp、AudioPlayer) に合わせる。 */
+.file-image,
+.file-video,
+.file-summary-image {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+}
+
+.file-image {
+  display: grid;
+  place-items: center;
+}
+
+.file-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: auto;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  border-radius: 50%;
+}
+
+.file-video-overlay {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  color: #fff;
+  background: rgb(0 0 0 / 0.6);
+  opacity: 0;
+
+  .file-video:hover &,
+  &:focus-within {
+    opacity: 1;
+  }
+
+  /* ホバーのない端末では、見えないリンクが動画のタップを横取りしないようにする。 */
+  @media (hover: none) {
+    display: none;
+  }
+}
+
+.file-card {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 400px;
+  height: 64px;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+
+.file-description {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 16px;
+
+  a:first-child {
+    display: flex;
+    flex: 1;
+    gap: 16px;
+    align-items: center;
+    min-width: 0;
+
+    > span {
+      display: grid;
+      min-width: 0;
+    }
+  }
+
+  small {
+    font-size: 0.875rem;
+    opacity: 0.75;
+  }
+}
+
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-summary {
+  display: flex;
+  gap: 1rem;
+  margin-top: 8px;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+}
+
+.file-summary-image {
+  flex: none;
+  width: 9rem;
+  height: 6rem;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.file-summary-file {
+  display: flex;
+  flex: none;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+
+.link-card {
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--fill);
+  border-radius: 4px;
+}
+
+.link-video {
+  width: 27rem;
+}
+
+.link-website {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: 40rem;
+
+  /* 相手のサイトの画像は寸法が分からない。枠を先に決めて、届いても動かないようにする。 */
+  img {
+    flex: 0 1 17.75rem;
+    min-width: 0;
+    height: 9.375rem;
+    object-fit: contain;
+  }
+
+  &:hover strong {
+    text-decoration: underline;
+  }
+}
+
+.link-text {
+  display: grid;
+  flex: 1 1 15rem;
+  gap: 4px;
+  min-width: 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+
+  span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    font-size: 0.875rem;
+    color: var(--secondary);
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.link-player {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.link-show {
+  padding: 0 1rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.link-x {
+  display: block;
+  width: 550px;
+  max-width: 100%;
+  border: 0;
+}
+
+.audio {
+  position: relative;
+  width: 600px;
+  max-width: 100%;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+
+  input {
+    accent-color: var(--mark);
+    cursor: pointer;
+  }
+}
+
+.audio-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.audio-button {
+  flex: none;
+  padding: 4px;
+  border-radius: 50%;
+
+  &:hover:not(:disabled) {
+    background: var(--fill);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+
+  &[data-absent] {
+    visibility: hidden;
+  }
+}
+
+.audio-title {
+  flex: 1 0 120px;
+  width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audio-tools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: end;
+
+  input {
+    width: 48px;
+    height: 24px;
+    margin: 0 8px;
+  }
+}
+
+.audio-time {
+  margin: 0 auto 0 4px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.audio-slider {
+  padding: 8px 20px;
+
+  input {
+    display: block;
+    width: 100%;
+  }
+}
+
+.audio-waveform {
+  position: relative;
+  height: 60px;
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  > span {
+    position: absolute;
+    top: 0;
+    left: -1px;
+    width: 2px;
+    height: 100%;
+    background: currentColor;
+  }
+
+  /* 波形の上に透明なスライダーを重ね、クリックとキーボードの両方で操作できるようにする。 */
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    appearance: none;
+    opacity: 0;
+
+    /* つまみの幅があると、クリックした位置と再生位置がずれる。 */
+    &::-webkit-slider-thumb {
+      width: 1px;
+      height: 60px;
+      appearance: none;
+    }
+
+    &::-moz-range-thumb {
+      width: 1px;
+      border: 0;
+    }
+  }
+}
+
+.audio-played {
+  height: 100%;
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.75) var(--played), rgb(0 0 0 / 0.25) var(--played));
+
+  div {
+    height: 100%;
+    background: var(--mark);
+    mask-image: var(--waveform);
+    mask-size: 100% 200%;
+  }
+}
+
+.audio-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+}
+
+/* 画像が主役になるよう、枠を作らずにページを薄く透かした暗い面に置く。 */
+.viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow: hidden;
+  color: #e6ebf0;
+  background: transparent;
+
+  &::backdrop {
+    background: rgb(18 23 28 / 0.92);
+  }
+}
+
+.viewer-area {
+  height: 100%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  > div {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  img {
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 10rem);
+    border-radius: 4px;
+  }
+}
+
+.viewer-bar {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 16px;
+  /* 画像の外を押す操作を遮らない。 */
+  pointer-events: none;
+
+  :is(a, button) {
+    pointer-events: auto;
+
+    &:hover {
+      color: #fff;
+    }
+  }
+}
+
+.viewer-header {
+  top: 0;
+  background: linear-gradient(rgb(18 23 28 / 0.8), transparent);
+
+  .file-description {
+    padding: 0;
+  }
+}
+
+.viewer-footer {
+  bottom: 0;
+  align-items: end;
+  font-size: 0.875rem;
+  background: linear-gradient(transparent, rgb(18 23 28 / 0.8));
+
+  a {
+    display: flex;
+    gap: 4px;
+  }
+
+  time {
+    flex: none;
+    color: #b4bfca;
+  }
+}

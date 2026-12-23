@@ -1,0 +1,207 @@
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#f4f5f7, #111315);
+  --surface: light-dark(#ffffff, #1a1d20);
+  --float: light-dark(#ffffff, #23272b);
+  --fill: light-dark(rgb(23 32 42 / 0.05), rgb(220 230 240 / 0.07));
+  --fill-strong: light-dark(rgb(23 32 42 / 0.09), rgb(220 230 240 / 0.12));
+  --line: light-dark(rgb(23 32 42 / 0.1), rgb(220 230 240 / 0.1));
+  --line-strong: light-dark(rgb(23 32 42 / 0.2), rgb(220 230 240 / 0.2));
+  --text: light-dark(#1b2026, #e5e8eb);
+  --secondary: light-dark(#505a64, #a9b1b9);
+  --muted: light-dark(#616b75, #929ba4);
+  /* traQのアクセント色。暗い面では、文字として読める明るさまで上げる。 */
+  --accent: light-dark(#005bac, #62b0f2);
+  --on-accent: light-dark(#ffffff, #0d1a26);
+  --mark: light-dark(#2f7fc6, #4b9ade);
+  /* 増えたものと減ったもの。矢印も添えるので、色だけには頼らない。 */
+  --up: light-dark(#137547, #63c896);
+  --down: light-dark(#b8402f, #f0927f);
+  --gold: light-dark(#d9a21b, #e3b341);
+  --silver: light-dark(#b4bdc6, #aeb7c0);
+  --bronze: light-dark(#cf8b57, #cd9062);
+  --shadow: 0 8px 24px light-dark(rgb(23 32 42 / 0.12), rgb(0 0 0 / 0.4));
+  --sidebar: 224px;
+  /* 画面を構成するパネルどうしの間隔と、パネルの内側の余白。 */
+  --gap: 24px;
+  --inset: 24px;
+  /* 出だしが速く、ゆっくり止まる。動かす長さは0.45秒だが、0.35秒の時点でほぼ終わっている。 */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --move: 0.45s;
+
+  &[data-theme='light'] {
+    color-scheme: light;
+  }
+  &[data-theme='dark'] {
+    color-scheme: dark;
+  }
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: system-ui, 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', sans-serif;
+  color: var(--text);
+  background: var(--page);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  /* 固定した見出しの下に、移動先が隠れないようにする。 */
+  scroll-padding-top: 72px;
+  scrollbar-gutter: stable;
+}
+
+body {
+  font-size: 0.875rem;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+img,
+svg,
+video {
+  display: block;
+}
+
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+h2 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+strong {
+  font-weight: 600;
+}
+
+small {
+  font-size: 0.75rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* はみ出しを隠す枠の中では、外側に付けると欠けるので、内側に付ける。focus.test.tsが、画面の画素で確かめる。 */
+:is(.sidebar, .tabbar, .post-body, .message-stamps, .stamp-choices, .map-view, .segmented) :focus-visible {
+  outline-offset: -2px;
+}
+
+main:focus {
+  outline: none;
+}
+
+dialog {
+  margin: auto;
+  color: inherit;
+  border: 0;
+}
+
+/* 条件を変えてから結果が届くまで、前の結果を薄くして残す。すぐ届くときは、ちらつかせない。 */
+[aria-busy='true'] {
+  opacity: 0.55;
+  transition: opacity 0.15s ease 0.1s;
+}
+
+/* 届く内容と同じ大きさの、読み込み中の目印。 */
+/* フォントが文字の上下に持つ余白は、上と下で量が違い、フォントによっても違う。
+   除いておかないと、アイコンや隣の文字と中心がずれる。 */
+.text,
+.text-clip {
+  text-box: trim-both cap alphabetic;
+}
+
+/* 入りきらない分を省略する文字。上下に同じだけ広げ、gやpの下に出る部分まで見せる。 */
+.text-clip {
+  padding-block: 0.25em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* displayを指定した部品でも、hiddenを効かせる。 */
+[hidden] {
+  display: none !important;
+}
+
+.bone {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  background: var(--fill);
+  border-radius: 4px;
+}
+
+.wide-only {
+  @media (width < 48rem) {
+    display: none;
+  }
+}
+
+.narrow-only {
+  @media (width >= 48rem) {
+    display: none;
+  }
+}
+
+/* 読み上げにだけ伝える文字。 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

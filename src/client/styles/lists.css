@@ -1,0 +1,519 @@
+/* 一覧の画面の図。サーバーが割合で決めた場所に置くので、広い画面と狭い画面の両方の場所を持つ。 */
+.face,
+.map-group,
+.map-cell {
+  position: absolute;
+  top: var(--wy);
+  left: var(--wx);
+  width: var(--ww);
+  height: var(--wh);
+
+  @media (width < 48rem) {
+    top: var(--ny);
+    left: var(--nx);
+    width: var(--nw);
+    height: var(--nh);
+  }
+}
+
+/* 縦横比は、サーバーの配置の計算 (views.tsのshapes) と揃える。 */
+.crowd-faces {
+  position: relative;
+  aspect-ratio: 2.9;
+}
+
+.face {
+  border-radius: 50%;
+
+  img {
+    width: 100%;
+    height: 100%;
+    background: var(--fill);
+  }
+
+  &[data-pointed] {
+    z-index: 1;
+    outline: 3px solid var(--accent);
+  }
+}
+
+/* 見ている階層までの道のりと、その合計。 */
+.map-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: 16px;
+
+  > strong {
+    display: flex;
+    align-items: baseline;
+    font-size: 1.25rem;
+  }
+}
+
+.map-name {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--secondary);
+}
+
+/* マスの色と同じ混ぜ方で、両端をいちばん濃い色にする。 */
+.map-legend {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--muted);
+
+  > i {
+    width: 80px;
+    height: 10px;
+    background: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--down) 52%, var(--surface)),
+      color-mix(in oklab, var(--muted) 10%, var(--surface)),
+      color-mix(in oklab, var(--up) 52%, var(--surface))
+    );
+    border-radius: 3px;
+  }
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+
+  /* 階層に入っても、下の地図が動かない高さにする。 */
+  .button {
+    height: 28px;
+    padding: 0 10px;
+  }
+
+  > [aria-current] {
+    font-weight: 600;
+  }
+}
+
+.map-stage {
+  position: relative;
+}
+
+/* 階層を出入りするときは中身が枠より大きくなるので、はみ出した分を隠す。 */
+.map-view {
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+/* 縦横比と、見出し・余白の大きさは、サーバーの配置の計算 (layout.ts) と揃える。 */
+.map-roots {
+  position: relative;
+  aspect-ratio: 2;
+
+  &.bone {
+    display: block;
+  }
+}
+
+/* 階層が深いほど、地の色が重なって濃くなる。 */
+.map-group {
+  background: color-mix(in oklab, var(--text) 4%, transparent) padding-box;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  container-type: size;
+}
+
+.map-cells {
+  position: absolute;
+  inset: 24px 4px 4px;
+  z-index: 1;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.map-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  > span:not(.change) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 見出しだけでなく、区画のどこを押しても中へ入れる。 */
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    border-radius: 9px;
+  }
+
+  [data-pointed] > &::after {
+    box-shadow: inset 0 0 0 2px var(--text);
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+}
+
+@container (width < 140px) {
+  .map-label > .change {
+    display: none;
+  }
+}
+
+/* 小さい区画では見出しと枠を省き、押すとまず中へ入る。 */
+@container (width < 64px) or (height < 56px) {
+  .map-label > * {
+    display: none;
+  }
+
+  .map-cells {
+    inset: 0;
+
+    > * {
+      pointer-events: none;
+    }
+  }
+}
+
+/* 色は前の期間からの増減、濃さはその大きさ。 */
+.map-cell {
+  --tint: var(--muted);
+
+  overflow: hidden;
+  background: color-mix(in oklab, var(--tint) calc(10% + var(--heat) * 42%), var(--surface)) padding-box;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  container-type: size;
+
+  &[data-direction='up'] {
+    --tint: var(--up);
+  }
+
+  &[data-direction='down'] {
+    --tint: var(--down);
+  }
+
+  &[data-direction='none'] {
+    --tint: var(--mark);
+  }
+
+  > span {
+    display: none;
+    padding: 5px 7px;
+    line-height: 1.3;
+
+    @container (width >= 48px) and (height >= 28px) {
+      display: grid;
+    }
+  }
+
+  /* 名前は2行まで折り返す。件数は途中で切れると読み違えるので、収まる広さのときだけ出す。 */
+  b {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    font-size: 0.75rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+
+    @container (height >= 44px) {
+      -webkit-line-clamp: 2;
+    }
+  }
+
+  small {
+    display: none;
+    font-variant-numeric: tabular-nums;
+
+    @container (width >= 56px) and (height >= 64px) {
+      display: block;
+    }
+
+    .map-cell[data-own] & {
+      @container (width >= 56px) and (height >= 28px) {
+        display: block;
+      }
+    }
+  }
+
+  &[data-pointed] {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+  }
+}
+
+/* 上位ほど大きく置き、残りの隙間を小さいもので埋める。 */
+.stamp-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-auto-rows: 124px;
+  grid-auto-flow: dense;
+  gap: 8px;
+
+  li {
+    min-width: 0;
+  }
+
+  [data-size='144'] {
+    grid-row: span 2;
+    grid-column: span 2;
+    font-size: 1.375rem;
+
+    .change {
+      font-size: 0.875rem;
+    }
+
+    .stamp {
+      margin-bottom: 8px;
+    }
+  }
+
+  /* 絵の大きさが違っても、隣どうしの件数の高さを揃える。行の高さを決めておき、件数が後から届いても絵を動かさない。 */
+  li > * {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 1.625em 1.5em;
+    align-items: end;
+    justify-items: center;
+    height: 100%;
+    padding-bottom: 8px;
+    border-radius: 12px;
+  }
+
+  a:hover {
+    background: var(--fill);
+  }
+
+  strong {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+}
+
+.stamp-blank {
+  background: var(--fill);
+  border-radius: 12px;
+}
+
+.stamp-filter,
+.stamp-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+
+  .search-box {
+    width: 200px;
+  }
+}
+
+.stamp-choice {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+
+  &:is(button):hover {
+    background: var(--fill);
+  }
+
+  &[aria-pressed='true'] {
+    background: color-mix(in oklab, var(--accent) 12%, var(--surface));
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+}
+
+.group-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+
+.group-card {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  height: 142px;
+  padding: 26px 20px 20px;
+
+  strong {
+    grid-column: 1 / -1;
+    align-self: start;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 1rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  &:is(a):hover {
+    border-color: var(--line-strong);
+  }
+}
+
+/* 顔を少しずつ重ねて、集まりに見せる。 */
+.faces {
+  display: flex;
+  min-width: 0;
+  padding-left: 8px;
+
+  > span {
+    display: grid;
+    flex: none;
+    margin-left: -8px;
+  }
+
+  /* 周りを囲むと、すぐ上の文字の下端まで隠れるので、重なる側だけにする。 */
+  > [data-over] .avatar {
+    box-shadow: 2px 0 0 var(--surface);
+  }
+}
+
+.group-count {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  height: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+
+.tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 0;
+
+  &.bone {
+    min-height: 440px;
+  }
+
+  a {
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+    padding: 4px 12px;
+    font-size: calc(0.875rem + var(--size) * 1.75rem);
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    color: color-mix(in oklab, var(--accent) calc(var(--size) * 100%), var(--secondary));
+    border-radius: 12px;
+
+    &:hover {
+      background: var(--fill);
+    }
+
+    &[aria-current] {
+      color: var(--on-accent);
+      background: var(--accent);
+    }
+  }
+
+  small {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+
+    [aria-current] > & {
+      color: inherit;
+    }
+  }
+}
+
+@media (width < 48rem) {
+  .crowd-faces {
+    aspect-ratio: 0.95;
+  }
+
+  .map-roots {
+    aspect-ratio: 0.66;
+  }
+
+  /* 桁数によって折り返しが変わらないよう、道のりと件数の段を分ける。 */
+  .map-path > :is(:first-child, .map-legend) {
+    flex: 0 0 100%;
+  }
+
+  /* 押すとそのまま個別の画面へ移るので、狭い画面では出さない。 */
+  :is(.crowd-faces, .map-stage) > .tip {
+    display: none;
+  }
+
+  .stamp-wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 124px;
+    gap: 4px;
+  }
+
+  .stamp-choices {
+    flex-wrap: nowrap;
+    /* 端まで流れる帯にして、続きがあることを伝える。 */
+    width: 100vw;
+    padding: 0 16px;
+    margin: 0 -16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    > * {
+      flex: none;
+    }
+  }
+
+  .stamp-filter .search-box {
+    width: 100%;
+  }
+
+  /* 指では小さいマスを押し分けられないので、まず階層の中へ入る。 */
+  @container (width < 160px) or (height < 120px) {
+    .map-cells > * {
+      pointer-events: none;
+    }
+  }
+
+  .map-cell > span {
+    padding: 3px 4px;
+
+    @container (width >= 40px) and (height >= 24px) {
+      display: grid;
+    }
+  }
+
+  .map-cell b {
+    font-size: 0.6875rem;
+  }
+}
