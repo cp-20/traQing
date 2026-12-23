@@ -10,7 +10,7 @@ COPY src ./src
 RUN bun run build
 
 # シェルもパッケージ管理も持たないイメージ。証明書とglibcだけが入っている。
-FROM gcr.io/distroless/base-debian13:nonroot
+FROM gcr.io/distroless/base-debian13:nonroot@sha256:90ec1ffea069bc956aefca8e868eaf22db7126950e25fc63913c07a5c518ec75
 LABEL org.opencontainers.image.source=https://github.com/cp-20/traQing
 WORKDIR /app
 COPY --from=build /app/dist/traqing ./

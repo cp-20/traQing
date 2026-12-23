@@ -14,7 +14,7 @@ services:
       DATABASE_URL: postgres://user:password@db:5432/traq_ing
 
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     ports:
       - '127.0.0.1:5555:5432'
