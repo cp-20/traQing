@@ -211,7 +211,7 @@ const seriesSpan = (range: Range): SeriesSpan => ({
   length: bucketStarts(range).length,
 });
 
-// 1年分を日ごとに数え直すと、上位50人だけで約70万件を読む。長い期間は、月ごとの集計から描く。
+// 1年分を日ごとに数え直すと、上位50人だけでも読む量が多すぎる。長い期間は、月ごとの集計から描く。
 const lineSpan = (range: Range): SeriesSpan => {
   const span = seriesSpan(range);
   const { months } = splitMonths(range);
