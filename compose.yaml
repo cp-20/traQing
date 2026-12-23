@@ -1,0 +1,40 @@
+# 開発用のデータベースだけなら `docker compose up -d db`、全体なら `docker compose up -d --build`。
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '8080:8080'
+    environment:
+      TRAQ_AUTH_CLIENT_ID: ${TRAQ_AUTH_CLIENT_ID:-}
+      TRAQ_TOKEN: ${TRAQ_TOKEN:-}
+      DATABASE_URL: postgres://user:password@db:5432/traq_ing
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:5555:5432'
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: traq_ing
+    # 値の理由は docs/deployment.md にある。
+    command: >-
+      postgres
+      -c shared_buffers=512MB
+      -c effective_cache_size=1536MB
+    shm_size: 1gb
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'user', '-d', 'traq_ing']
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:
+    name: traq-ing-db

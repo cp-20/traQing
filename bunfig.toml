@@ -1,0 +1,20 @@
+[install]
+exact = true
+
+[fmt]
+printWidth = 120
+singleQuote = true
+
+[test]
+preload = ["./tests/support/preload.ts"]
+
+[lint.rules]
+"eqeqeq" = ["error", "smart"]
+"no-param-reassign" = "error"
+"prefer-const" = "error"
+"unicorn/prefer-node-protocol" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-misused-promises" = ["error", { "checksVoidReturn" = false }]
+"react-hooks/rules-of-hooks" = "error"
+"react-hooks/exhaustive-deps" = "error"

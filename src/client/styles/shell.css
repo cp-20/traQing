@@ -1,0 +1,235 @@
+#root {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  padding: 8px 16px;
+  background: var(--float);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+  }
+}
+
+.brand {
+  display: block;
+  width: max-content;
+  border-radius: 4px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / -1;
+  gap: 24px;
+  height: 100dvh;
+  padding: 0 12px 20px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+
+  /* 右の上端のバーと高さを揃え、下に並ぶアイコンと左端を揃える。 */
+  .brand {
+    display: grid;
+    align-items: center;
+    height: 64px;
+    margin: 0 14px -8px;
+  }
+
+  .segmented {
+    margin: auto 12px 0;
+  }
+}
+
+.nav-list {
+  display: grid;
+  gap: 2px;
+
+  a {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    color: var(--secondary);
+    border-radius: 8px;
+
+    &:hover {
+      background: var(--fill);
+    }
+
+    &[aria-current] {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    > :not(.nav-mark) {
+      position: relative;
+    }
+  }
+}
+
+.nav-mark {
+  position: absolute;
+  inset: 0;
+  background: var(--fill-strong);
+  border-radius: 8px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 32px;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+
+  .brand {
+    display: none;
+  }
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  align-content: start;
+  width: 100%;
+  max-width: 1360px;
+  padding: 28px 32px 64px;
+  margin: 0 auto;
+}
+
+.tabbar {
+  display: none;
+}
+
+.menu {
+  position: fixed;
+  inset: auto 12px calc(68px + env(safe-area-inset-bottom)) 12px;
+  width: auto;
+  padding: 12px;
+  color: inherit;
+  background: var(--float);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.2s,
+    transform var(--move) var(--ease),
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+
+  &:popover-open {
+    display: grid;
+    gap: 16px;
+    opacity: 1;
+    transform: none;
+
+    @starting-style {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  .nav-list a {
+    height: 48px;
+  }
+
+  .segmented {
+    display: flex;
+  }
+}
+
+@media (width < 64rem) {
+  :root {
+    --gap: 20px;
+    --inset: 20px;
+  }
+
+  #root {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 16px;
+
+    .brand {
+      display: block;
+      flex: none;
+    }
+  }
+
+  main {
+    padding: 20px 16px 40px;
+  }
+
+  .tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    display: grid;
+    grid-template-rows: 56px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+
+    > * {
+      display: grid;
+      gap: 2px;
+      justify-items: center;
+      padding: 8px 0 4px;
+      font-size: 0.6875rem;
+      color: var(--secondary);
+
+      &[aria-current] {
+        font-weight: 600;
+        color: var(--accent);
+      }
+    }
+  }
+}
+
+@media (width < 48rem) {
+  :root {
+    --gap: 16px;
+    --inset: 16px;
+  }
+
+  /* ロゴと検索の行は流し、期間とBotの行だけを残す。 */
+  .topbar[data-filtered] {
+    top: -52px;
+    flex-wrap: wrap;
+    gap: 0;
+    height: auto;
+
+    > :nth-child(-n + 2) {
+      margin: 8px 0;
+    }
+  }
+}

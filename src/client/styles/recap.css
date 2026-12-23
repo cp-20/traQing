@@ -1,0 +1,180 @@
+.recap-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+
+  dt,
+  .recap-rank {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 20px;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+  }
+
+  dt {
+    margin-bottom: 4px;
+  }
+
+  .recap-rank {
+    min-height: 28px;
+
+    svg {
+      color: var(--gold);
+    }
+  }
+
+  .recap-total {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    min-height: 64px;
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      flex: 0 0 100%;
+      font-size: 2rem;
+      line-height: 44px;
+    }
+
+    > .change {
+      height: 20px;
+    }
+  }
+}
+
+.recap-bars {
+  display: grid;
+  gap: 16px;
+}
+
+.recap-plot {
+  position: relative;
+  display: grid;
+  grid-template-rows: 192px 24px;
+  grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
+
+  > span {
+    display: grid;
+    justify-items: center;
+    border-bottom: 1px solid var(--line);
+
+    i {
+      width: calc(100% - 4px);
+      max-width: 32px;
+      background: color-mix(in oklab, var(--mark) 55%, var(--surface));
+    }
+
+    &[data-pointed] i {
+      background: var(--mark);
+    }
+
+    &[data-peak] i {
+      background: var(--gold);
+    }
+  }
+
+  > small {
+    align-self: end;
+    justify-self: center;
+    min-width: 100%;
+    text-align: center;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* 棒より幅が広いときも、左の枠からはみ出さないようにする。 */
+  > small:first-of-type {
+    justify-self: start;
+  }
+}
+
+.streaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+
+  > span {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 18px;
+  }
+
+  .peak {
+    min-height: 18px;
+  }
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+}
+
+.calendar-half {
+  position: relative;
+  display: grid;
+  grid-template-rows: 20px;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  gap: 3px;
+  align-content: start;
+
+  > span {
+    grid-row: 1;
+    font-size: 0.75rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  i {
+    aspect-ratio: 1;
+    background: color-mix(in oklab, var(--mark) var(--level, 0%), var(--fill));
+    border-radius: 3px;
+  }
+
+  [data-level='1'] {
+    --level: 25%;
+  }
+  [data-level='2'] {
+    --level: 50%;
+  }
+  [data-level='3'] {
+    --level: 75%;
+  }
+  [data-level='4'] {
+    --level: 100%;
+  }
+}
+
+.recap-skeleton {
+  width: 100%;
+  height: 80vh;
+}
+
+@media (width < 80rem) {
+  .calendar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width < 48rem) {
+  .recap-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+
+    .recap-total strong {
+      font-size: 1.375rem;
+    }
+  }
+
+  .recap-plot > small:nth-child(even) {
+    visibility: hidden;
+  }
+}

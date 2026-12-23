@@ -1,0 +1,1381 @@
+/* 一覧の画面の上端。切り替えと検索だけを置く。 */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+
+  > .segmented ~ .search-box {
+    flex: 1 1 176px;
+    max-width: 256px;
+    margin-left: auto;
+  }
+}
+
+.page-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: center;
+
+  > :is(h1, .lead) {
+    grid-column: 1;
+  }
+
+  > :is(.search-box, .page-actions) {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  h1 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+.lead {
+  min-height: 21px;
+  text-wrap: pretty;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+
+  a {
+    color: var(--accent);
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.creator {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 4px 0;
+
+  > .page-actions {
+    grid-column: 3;
+  }
+}
+
+/* 後から届いてもグラフを押し下げないよう、グループとタグの1行ずつの場所を空けておく。 */
+.profile-chips {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 72px;
+  margin-top: 12px;
+
+  > .bone {
+    width: 60%;
+    height: 72px;
+  }
+
+  > :not([data-more]) > .chip-more {
+    @media (width >= 48rem) {
+      display: none;
+    }
+  }
+}
+
+/* 与えられた幅いっぱいを使い、その幅に入る階層だけを略さずに出す。 */
+.shortened-path {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+  /* 中身の幅は置き場所の幅で決めるので、略さないときの幅を外へ伝える。ちょうど同じ幅だと、下の計算で足りないほうに入る。 */
+  contain-intrinsic-inline-size: calc(var(--needed) * 1ch + 1px);
+
+  > span {
+    display: inline-flex;
+    width: 100%;
+  }
+
+  /* 要る幅があれば上限なし、なければ0になる。 */
+  > span > span,
+  i {
+    display: flex;
+    flex: none;
+    max-width: calc((100cqi - var(--needed) * 1ch) * 10000);
+    overflow: hidden;
+    font-style: normal;
+  }
+
+  bdi {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: inherit;
+  }
+}
+
+.channel-path {
+  span:not(.sr-only) {
+    display: contents;
+  }
+
+  svg,
+  i {
+    font-style: normal;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  a {
+    color: var(--secondary);
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+
+  &.channel-path {
+    gap: 6px;
+  }
+}
+
+.panel {
+  min-width: 0;
+  padding: var(--inset);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+/* 小さな文字は、画像や帯より軽く見える。文字から始まるパネルは、上を横より少し広く取らないと詰まって見える。 */
+.activity-main,
+.channel-map,
+.coverage,
+.recap-totals {
+  padding-top: calc(var(--inset) + 6px);
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.panel-header,
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+
+  > :nth-child(2) {
+    margin-left: auto;
+  }
+}
+
+.heading,
+.heading > a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* 高さをアイコンと同じにして、見えている端から距離を測れるようにする。 */
+.heading {
+  min-height: 18px;
+
+  svg {
+    color: var(--muted);
+  }
+
+  /* 詳しい画面へのリンク。 */
+  > a {
+    border-radius: 4px;
+
+    &:hover {
+      color: var(--accent);
+    }
+
+    svg:nth-of-type(2) {
+      margin-left: -4px;
+    }
+
+    &:hover svg:nth-of-type(2) {
+      color: inherit;
+    }
+  }
+}
+
+/* 見出しの上下に7pxずつ足す。上はほかの文字から始まるパネルと同じ高さになり、下は見出しが中身に貼り付かない。 */
+.panel-header {
+  margin-bottom: calc(var(--inset) - 4px);
+
+  > .heading {
+    min-height: 32px;
+  }
+
+  .activity-side > & {
+    margin-bottom: 12px;
+  }
+
+  /* 片方だけに切り替えがあるときも、並んだパネルの見出しと中身の高さを揃える。 */
+  .columns[data-controls] & {
+    @media (width >= 64rem) {
+      min-height: 40px;
+    }
+  }
+}
+
+.section-header {
+  margin-top: 8px;
+}
+
+.panel-note {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  min-height: 18px;
+  color: var(--muted);
+}
+
+/* auto-fitは使わない。HTMLが途中まで届いた段階で描かれると、要素の数で列が変わり、続きが届いたときに動く。 */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.columns-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: var(--gap);
+
+  > .activity-side {
+    display: flex;
+    flex-direction: column;
+
+    > .load {
+      display: grid;
+      flex: 1;
+    }
+  }
+}
+
+/* 列の幅は数だけで決める。中身で決めると、HTMLが途中まで届いた段階と、すべて届いた後で変わる。 */
+.metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  margin: -12px -12px 20px;
+
+  &[data-facts='1'] {
+    grid-template-columns: minmax(0, 1fr) 144px;
+  }
+
+  &[data-facts='2'] {
+    grid-template-columns: minmax(0, 1fr) 112px 112px;
+  }
+}
+
+.metric-choices {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.metric {
+  position: relative;
+  display: grid;
+  flex: 0 1 236px;
+  align-content: start;
+  min-width: 0;
+  padding: 12px;
+  text-align: left;
+  border-radius: 10px;
+
+  &:hover {
+    background: var(--fill);
+  }
+
+  /* 切り替える相手がないときは、ただの見出しとして見せる。 */
+  .metrics[data-single] & {
+    pointer-events: none;
+  }
+}
+
+.metric-mark {
+  position: absolute;
+  inset: auto 12px 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.metric-label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 18px;
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+  color: var(--secondary);
+}
+
+/* 絵や大きな数字は、枠の内側に余白を持っている。その分だけ左へ出し、見えている端を揃える。 */
+.heading svg:first-child,
+.metric-label svg,
+.metric-value .digits,
+.fact strong,
+.recap-total strong,
+.recap-totals svg,
+.peak svg {
+  margin-left: -1px;
+}
+
+:is(.metric-value, .fact, .recap-total) > .change svg {
+  margin-left: -2px;
+}
+
+/* 増減は、件数の桁数によらず次の行に置く。比べる相手がない期間でも、行の高さは変えない。 */
+.metric-value,
+.fact {
+  > .change {
+    flex: 0 0 100%;
+    justify-content: flex-end;
+    min-height: 20px;
+  }
+}
+
+.metric-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  min-height: calc(1lh + 20px);
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
+
+  /* 全期間では増減を出さないので、その行を空けない。 */
+  .metrics[data-alone] & {
+    min-height: calc(1lh + 4px);
+  }
+}
+
+.metric-lifetime {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: center;
+  min-height: 28px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+
+  > span {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    height: 20px;
+  }
+}
+
+.fact {
+  display: grid;
+  justify-items: start;
+  padding: 12px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+
+  > strong {
+    font-size: 1.25rem;
+    line-height: 36px;
+  }
+}
+
+/* 桁ごとに0〜9を縦に並べ、見せる数字の位置まで送る。 */
+.digits {
+  display: inline-flex;
+  line-height: 1.25;
+}
+
+/* 桁を送っている間だけ、前の数字を隣の段に置いて一緒に動かす。 */
+.digit {
+  overflow: clip;
+
+  > span {
+    position: relative;
+    display: block;
+    white-space: pre;
+
+    &::before,
+    &::after {
+      position: absolute;
+      left: 0;
+    }
+
+    &::before {
+      bottom: 100%;
+      content: attr(data-above);
+    }
+
+    &::after {
+      top: 100%;
+      content: attr(data-below);
+    }
+  }
+}
+
+/* 矢印は左に出すが、右寄せの文字が動かないように後ろから届ける。 */
+.change {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  gap: 2px;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+
+  &[data-direction='up'] {
+    color: var(--up);
+  }
+
+  &[data-direction='down'] {
+    color: var(--down);
+  }
+}
+
+/* 目盛りの幅は、いちばん長い数字に合わせる。数字の左端が、パネルのほかの中身の左端と揃う。 */
+.chart {
+  --axis-width: calc(var(--axis, 4) * 1ch + 12px);
+
+  display: grid;
+  grid-template-rows: 240px 22px;
+  grid-template-columns: var(--axis-width) minmax(0, 1fr);
+  width: 100%;
+  font-size: 0.75rem;
+  container-type: inline-size;
+
+  &.bone {
+    display: block;
+    height: 262px;
+  }
+}
+
+.chart-y,
+.chart-x {
+  position: relative;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+
+  span {
+    position: absolute;
+    white-space: nowrap;
+  }
+}
+
+.chart-y span {
+  right: 12px;
+  transform: translateY(50%);
+}
+
+.chart-x {
+  grid-column: 2;
+
+  /* 端の文字は、枠からはみ出さないところまで寄せる。 */
+  span {
+    top: 10px;
+    left: calc(var(--at) * 100%);
+    line-height: 14px;
+    transform: translateX(
+      max(var(--at) * (var(--axis-width) - 100cqi), min(-50%, (1 - var(--at)) * (100cqi - var(--axis-width)) - 100%))
+    );
+  }
+
+  @container (width < 32rem) {
+    span[data-minor] {
+      display: none;
+    }
+  }
+}
+
+.chart-plot {
+  position: relative;
+  cursor: default;
+  touch-action: pan-y;
+  border-radius: 4px;
+
+  &[data-clickable] {
+    cursor: pointer;
+  }
+
+  hr {
+    position: absolute;
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* 棒は枠と同じ高さで描き、値の分だけ見えるように下げる。大きさを変えずに、動かすだけで伸び縮みする。 */
+.chart-bars,
+.recap-plot > span {
+  overflow: clip;
+
+  i {
+    height: 100%;
+    background: var(--mark);
+    border-radius: 4px 4px 0 0;
+    transform: translateY(calc((1 - var(--value)) * 100%));
+    transition: transform var(--move) var(--ease);
+  }
+}
+
+.chart-bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
+
+  i {
+    justify-self: center;
+    width: calc(100% - 2px);
+    max-width: 48px;
+
+    &.partial {
+      opacity: 0.45;
+    }
+  }
+}
+
+.chart-lines {
+  position: absolute;
+  inset: 0;
+  overflow-x: clip;
+
+  > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+}
+
+.chart-area {
+  fill: var(--mark);
+  opacity: 0.1;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--mark);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-line-faint {
+  stroke-width: 1;
+  opacity: 0.35;
+}
+
+.chart-line-partial {
+  stroke-dasharray: 3 4;
+}
+
+.chart-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 1px;
+  pointer-events: none;
+  background: var(--fill-strong);
+  transform: translateX(-50%);
+}
+
+.tooltip,
+.tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  font-size: 0.75rem;
+  color: var(--secondary);
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--float);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--shadow);
+
+  strong {
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    color: var(--text);
+  }
+}
+
+.tooltip {
+  top: 0;
+  left: calc(100% + 8px);
+
+  small {
+    margin-left: 2px;
+    font-weight: 400;
+  }
+
+  [data-side='left'] > & {
+    right: calc(100% + 8px);
+    left: auto;
+  }
+}
+
+/* 指しているものの上に出す。端に近いほど内側へ寄せる。 */
+.tip {
+  transform: translate(calc(var(--x) * -100%), calc(-100% - 8px));
+
+  .change {
+    justify-content: start;
+  }
+}
+
+.peak {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 21px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+
+  svg {
+    color: var(--gold);
+  }
+
+  strong {
+    color: var(--text);
+  }
+}
+
+.heatmap {
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+}
+
+.heatmap-grid {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(7, minmax(28px, 1fr)) 22px;
+}
+
+.heatmap-row {
+  display: grid;
+  grid-template-columns: 22px repeat(24, minmax(0, 1fr));
+  font-size: 0.75rem;
+  color: var(--muted);
+
+  /* 棒の足元に揃える。 */
+  > span:first-child {
+    align-self: end;
+  }
+
+  /* 件数は高さで表し、濃さを添える。目盛りは曜日どうしで揃える。 */
+  i {
+    position: relative;
+    border-bottom: 1px solid var(--line-strong);
+
+    &::before {
+      position: absolute;
+      inset: auto 1px 0;
+      height: calc((100% - 6px) * var(--share, 0));
+      content: '';
+      background: color-mix(in oklab, var(--mark) calc(30% + var(--share) * 70%), var(--surface));
+      border-radius: 2px 2px 0 0;
+    }
+
+    &[data-peak]::before {
+      background: var(--gold);
+    }
+
+    &[data-pointed] {
+      background: var(--fill-strong);
+    }
+  }
+}
+
+.heatmap-grid,
+.calendar,
+.recap-plot {
+  border-radius: 4px;
+
+  &:focus-visible {
+    outline-offset: 6px;
+  }
+}
+
+.calendar-half i {
+  &[data-peak] {
+    outline: 2px solid var(--gold);
+  }
+
+  &[data-pointed] {
+    outline: 2px solid var(--text);
+  }
+}
+
+/* 隣の推移の図と、下の目盛りの高さを揃える。 */
+.heatmap-hours {
+  align-items: end;
+  margin-bottom: -2px;
+  line-height: 14px;
+}
+
+.heatmap-hours span:not(:first-child) {
+  grid-column: span 6;
+}
+
+.heatmap-skeleton {
+  width: 100%;
+  height: 255px;
+}
+
+.mine {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) repeat(3, minmax(0, 168px)) 18px;
+  gap: 12px 20px;
+  align-items: center;
+
+  &:hover {
+    background: linear-gradient(var(--fill) 0 0) var(--surface);
+  }
+
+  > svg {
+    color: var(--muted);
+  }
+}
+
+.mine-name {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* 入りきるかどうかは件数の桁数で変わるので、増減はいつも同じ場所に置く。 */
+.mine-metric {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+
+  > .metric-label {
+    flex: 0 0 100%;
+  }
+
+  strong {
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.top-ranking {
+  min-height: calc(var(--rows) * 48px);
+}
+
+/* 行と行の間に空けた分は、上と下の端では要らない。 */
+.rows {
+  margin-block: -2px;
+  container-type: inline-size;
+}
+
+/* 右側の列は、中身が届く前から幅を空けておく。届いた順に左の列が押されると、表示がずれる。 */
+.row {
+  --line-column: ;
+  --count-column: 48px;
+  --change-column: ;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--action-column, auto);
+  align-items: center;
+
+  /* 1位を満杯とした件数の割合。 */
+  &::before {
+    position: absolute;
+    /* 操作の欄の下には伸ばさない。 */
+    inset: 2px var(--action-column, 0px) 2px 0;
+    pointer-events: none;
+    content: '';
+    background: color-mix(in oklab, var(--mark) 10%, transparent);
+    border-radius: 8px;
+    transform: scaleX(var(--share));
+    transform-origin: left;
+    transition: transform var(--move) var(--ease);
+  }
+
+  .rows-wide & {
+    @container (width >= 26rem) {
+      --count-column: 80px;
+    }
+  }
+
+  &[data-line] {
+    --line-column: 56px;
+
+    @container (width < 26rem) {
+      --line-column: ;
+    }
+
+    @container (width > 48rem) {
+      --line-column: 184px;
+    }
+  }
+
+  &[data-compare] {
+    --change-column: 76px;
+  }
+
+  > :first-child {
+    position: relative;
+    display: grid;
+    grid-template-columns:
+      minmax(28px, auto) minmax(0, 1fr) var(--line-column) minmax(var(--count-column), auto)
+      var(--change-column);
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    height: 48px;
+    padding: 0 10px 0 8px;
+    border-radius: 8px;
+  }
+
+  /* 狭いときは件数と増減を上下に重ね、名前に幅を回す。 */
+  &[data-compare] {
+    @container (width < 26rem) {
+      --count-column: 64px;
+      --change-column: ;
+
+      > :first-child {
+        grid-template-rows: 18px 16px;
+        gap: 2px 8px;
+        align-content: center;
+
+        > * {
+          grid-row: 1 / -1;
+        }
+
+        > :is(.count, .change) {
+          grid-row: 1;
+          grid-column: -2;
+        }
+
+        > .change {
+          grid-row: 2;
+        }
+      }
+    }
+  }
+
+  > a:hover {
+    background: var(--fill);
+  }
+}
+
+.row-action {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-left: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+
+.rank {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: center;
+
+  &[data-medal] {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #23190a;
+
+    > * {
+      grid-area: 1 / 1;
+    }
+
+    > svg {
+      color: var(--medal);
+    }
+
+    /* 数字は、王冠の胴の中央に置く。 */
+    > span {
+      z-index: 1;
+      margin-top: 9px;
+    }
+  }
+
+  &[data-medal='1'] {
+    --medal: var(--gold);
+  }
+  &[data-medal='2'] {
+    --medal: var(--silver);
+  }
+  &[data-medal='3'] {
+    --medal: var(--bronze);
+  }
+}
+
+.target {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.target-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--secondary);
+  background: var(--fill);
+  border-radius: 8px;
+}
+
+.target-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  /* 右の件数と増減も、同じ高さの2行に乗せる。 */
+  grid-auto-rows: 16px;
+  grid-template-rows: minmax(18px, auto);
+  row-gap: 2px;
+  align-items: center;
+
+  bdi,
+  .shortened-path {
+    font-weight: 500;
+  }
+
+  small {
+    color: var(--muted);
+  }
+
+  /* 幅があれば、顔を名前の下ではなく、右の列に揃える。 */
+  .row[data-people] & {
+    @container (width > 48rem) {
+      grid-template-rows: 24px;
+      grid-template-columns: minmax(0, 1fr) 192px;
+      gap: 12px;
+    }
+  }
+
+  /* 下に添える文字がないときは、その分の高さを使って2行まで出す。 */
+  .lone-name {
+    @container (width < 26rem) {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+  }
+}
+
+/* 顔は添えた文字の行より少し大きいので、上下に同じだけはみ出させる。 */
+.row-people {
+  --face: 20px;
+
+  display: flex;
+  align-items: center;
+  height: 16px;
+
+  .faces {
+    padding-left: 6px;
+
+    > [title] {
+      margin-left: -6px;
+    }
+  }
+
+  .avatar {
+    width: var(--face);
+    height: var(--face);
+  }
+
+  @container (width > 48rem) {
+    --face: 24px;
+  }
+
+  /* 並べる顔を5人に減らし、残りの人数も合わせる。 */
+  @container (width < 18rem) {
+    .faces > [title]:nth-child(n + 6),
+    .face-more:not([data-narrow]) {
+      display: none;
+    }
+
+    .faces > [title]:nth-child(5) .avatar {
+      box-shadow: none;
+    }
+  }
+
+  @container (width >= 18rem) {
+    .face-more[data-narrow] {
+      display: none;
+    }
+  }
+}
+
+/* 2桁までは丸に収め、桁が多いときだけ横に伸ばす。 */
+.faces > .face-more {
+  place-items: center;
+  min-width: var(--face);
+  height: var(--face);
+  padding: 0 1px;
+  margin-left: 3px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+  background: color-mix(in oklab, var(--text) 12%, var(--surface));
+  border-radius: calc(var(--face) / 2);
+}
+
+.sparkline {
+  width: 56px;
+  height: 20px;
+  overflow: visible;
+
+  path {
+    fill: none;
+    stroke: var(--muted);
+    stroke-linejoin: round;
+    stroke-width: 1.25;
+    vector-effect: non-scaling-stroke;
+  }
+
+  @container (width < 26rem) {
+    display: none;
+  }
+
+  @container (width > 48rem) {
+    width: 160px;
+  }
+}
+
+.count {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.subscriptions {
+  --action-column: 180px;
+
+  /* 幅は文字数に合わせて先に決める。中身で決めて右に寄せると、HTMLが途中まで届いた段階で描かれたときに動く。 */
+  .row-action .segmented {
+    display: grid;
+    flex: none;
+    grid-template-columns: 46fr 72fr 46fr;
+    width: 172px;
+  }
+
+  .row-action label > span {
+    padding: 0;
+  }
+}
+
+.pager {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+
+  .panel-header & {
+    gap: 8px;
+    margin-top: 0;
+  }
+}
+
+.members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 4px 8px;
+  margin: 0 -8px -8px;
+
+  a {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    height: 52px;
+    padding: 0 8px;
+    border-radius: 10px;
+
+    &:hover {
+      background: var(--fill);
+    }
+  }
+}
+
+.admin {
+  flex: none;
+  margin-left: auto;
+  color: var(--secondary);
+}
+
+.scope {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  font-weight: 500;
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  border-radius: 10px;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.blank {
+  display: grid;
+  gap: 20px;
+  justify-items: center;
+  padding: 20vh 16px;
+  text-align: center;
+}
+
+@media (width < 80rem) {
+  .activity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :nth-child(3) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@media (width < 48rem) {
+  /* 1行に1つか2つしか並ばずグラフが遠のくので、名前と数の入ったボタンだけを出す。 */
+  .profile-chips {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 32px;
+
+    > .bone {
+      width: 200px;
+      height: 32px;
+    }
+
+    > [data-folded] > :not(.chip-more) {
+      display: none;
+    }
+  }
+
+  .toolbar > .search-box {
+    flex: 1 1 112px;
+    width: auto;
+  }
+
+  .toolbar {
+    gap: 8px;
+  }
+
+  /* 幅が足りないときは、アイコンより名前を残す。 */
+  .segmented:not([data-icons]) label > span {
+    padding: 0 10px;
+
+    > svg {
+      display: none;
+    }
+  }
+
+  /* 隣と高さを揃える必要がないので、件数が少なければ詰める。 */
+  .top-ranking {
+    min-height: 0;
+  }
+
+  /* 操作の欄があると名前がほとんど入らない。並びと棒で分かる順位を省く。 */
+  .subscriptions {
+    --action-column: 120px;
+
+    .row > :first-child {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .row .rank {
+      display: none;
+    }
+
+    .row-action {
+      padding: 4px 0 4px 4px;
+    }
+
+    .row-action .segmented {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: 100%;
+    }
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px 16px;
+
+    > :is(.search-box, .page-actions) {
+      grid-row: auto;
+      grid-column: 1 / -1;
+      width: 100%;
+      margin-top: 8px;
+    }
+  }
+
+  .profile {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    > .page-actions > .button {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+
+  .metrics,
+  .metrics[data-facts] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 0;
+    margin: -8px -8px 16px;
+  }
+
+  .metric-choices {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(var(--metrics), minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .metric {
+    padding: 8px;
+  }
+
+  .metric-label {
+    gap: 4px;
+    font-size: 0.6875rem;
+    white-space: nowrap;
+  }
+
+  .metric-value {
+    font-size: 1.25rem;
+    line-height: 32px;
+  }
+
+  /* 累計と順位は、桁数によらず段を分ける。 */
+  .metric-lifetime {
+    display: grid;
+    grid-template-rows: 20px 28px;
+    align-items: center;
+
+    .metrics[data-alone] & {
+      grid-template-rows: 28px;
+    }
+  }
+
+  .metric-mark {
+    inset: auto 8px 0;
+  }
+
+  .fact {
+    padding: 8px;
+
+    > strong {
+      line-height: 32px;
+    }
+  }
+
+  .chart {
+    grid-template-rows: 200px 22px;
+
+    &.bone {
+      height: 222px;
+    }
+  }
+
+  .mine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 8px;
+
+    > :first-child {
+      grid-area: 1 / 1;
+    }
+  }
+
+  .mine-name {
+    grid-area: 1 / 1 / 2 / -1;
+    margin-left: 64px;
+  }
+
+  .mine > svg {
+    display: none;
+  }
+
+  .mine-metric {
+    strong {
+      font-size: 1rem;
+    }
+
+    /* 幅が足りないものだけが折り返すと、段が食い違う。 */
+    > .change {
+      flex: 0 0 100%;
+      justify-content: flex-end;
+      min-height: 20px;
+    }
+  }
+}

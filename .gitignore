@@ -28,3 +28,10 @@ dist-ssr
 
 # env
 .env
+
+test-results
+playwright-report
+
+# 1.xの構成で使っていた設定と画像のキャッシュ。手元に残っていてもコミットしない。
+/apps/
+/packages/

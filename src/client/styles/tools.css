@@ -1,0 +1,209 @@
+.coverage {
+  display: grid;
+  gap: 12px;
+
+  svg {
+    margin: 0 -4px 0 -2px;
+  }
+
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+  }
+
+  strong {
+    font-size: 1.625rem;
+    color: var(--text);
+  }
+
+  span:nth-of-type(2) {
+    /* 桁数によって折り返しが変わらないよう、狭い画面ではいつも次の段に置く。 */
+    @media (width < 48rem) {
+      flex: 0 0 100%;
+    }
+
+    margin-left: auto;
+  }
+}
+
+.meter {
+  height: 8px;
+  overflow: hidden;
+  background: var(--fill);
+  border-radius: 4px;
+
+  &::before {
+    display: block;
+    height: 100%;
+    content: '';
+    background: var(--mark);
+    border-radius: inherit;
+    transform: scaleX(var(--share));
+    transform-origin: left;
+    transition: transform var(--move) var(--ease);
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 20px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+
+  > span {
+    font-size: 0.75rem;
+    color: var(--secondary);
+  }
+
+  .search-box {
+    width: 100%;
+  }
+}
+
+.figure {
+  font-size: 2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 48px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  /* 中身の画像などが届いても、列の幅を変えない。 */
+  table-layout: fixed;
+  border-collapse: collapse;
+
+  th {
+    font-weight: 500;
+    text-align: left;
+  }
+
+  :is(td, th) {
+    padding: 12px 8px;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+
+  thead th {
+    font-size: 0.8125rem;
+    color: var(--secondary);
+    white-space: nowrap;
+  }
+
+  thead button:hover,
+  [aria-sort] button {
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  [aria-sort='descending'] button::after {
+    content: ' ↓';
+  }
+
+  [aria-sort='ascending'] button::after {
+    content: ' ↑';
+  }
+
+  .number-column {
+    width: 96px;
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.table-metrics {
+  min-width: 860px;
+
+  .histogram-column {
+    width: 240px;
+  }
+}
+
+.metric-query {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+
+  span {
+    color: var(--muted);
+  }
+}
+
+.histogram {
+  font-size: 0.6875rem;
+  line-height: 14px;
+  color: var(--muted);
+
+  li {
+    display: grid;
+    grid-template-columns: 56px 1fr 40px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  i {
+    height: 6px;
+    background: var(--mark);
+    border-radius: 2px;
+  }
+
+  span:nth-child(3) {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
+
+.code {
+  padding: 20px;
+  overflow-x: auto;
+  font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
+  font-size: 0.8125rem;
+  background: var(--fill);
+  border-radius: 12px;
+}
+
+.login {
+  display: grid;
+  gap: 16px;
+  place-content: center;
+  justify-items: center;
+  min-height: 100dvh;
+  padding: 16px;
+  text-align: center;
+
+  p {
+    color: var(--secondary);
+  }
+
+  .button {
+    height: 44px;
+    padding: 0 24px;
+    color: var(--on-accent);
+    background: var(--accent);
+    border: 0;
+
+    &:hover {
+      background: color-mix(in oklab, var(--accent) 88%, var(--text));
+    }
+  }
+}
