@@ -1,0 +1,223 @@
+import { expect, test } from 'bun:test';
+import type { MapNode } from '@/shared/types';
+import { bucketStarts } from '@/shared/period';
+import { HOUR } from '@/shared/time';
+import { createWorld, idOf } from '../support/world';
+import { now, prepare } from './setup';
+
+const world = createWorld({ now, size: 600, days: 60 });
+const { env, sql } = await prepare('views', world);
+const { syncMessages } = await import('@/server/sync/messages');
+const { syncRelations } = await import('@/server/sync/relations');
+const { monthOf, publishState, rebuildMonths } = await import('@/server/db/rollup');
+const { refreshState } = await import('@/server/state');
+const { NotFound, views } = await import('@/server/views');
+
+const context = { token: 'bot-token', me: { id: idOf('user', 0), name: 'alice', displayName: 'アリス', bot: false } };
+
+test('画面の見出しに使う内容は、重い集計を待たずに返す', async () => {
+  await rebuildMonths(await syncMessages({ before: now + 1 }));
+  await syncRelations(() => undefined, 0);
+  await publishState(now);
+  await refreshState();
+
+  // 集計に使う表を止め、集計が終わらない状態にする。
+  const blocker = new Bun.SQL(env.DATABASE_URL, { max: 1 });
+  const locked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const blocking = blocker.begin(async (tx) => {
+    await tx`LOCK TABLE stats_monthly, stats_hourly, stats_top_posts, message_stamps, messages IN ACCESS EXCLUSIVE MODE`;
+    locked.resolve();
+    await release.promise;
+  });
+  await locked.promise;
+  try {
+    const lifetime = views.lifetime({ user: 'alice' }, context);
+    const headers = Promise.all([
+      views.user({ name: 'alice' }, context),
+      views.channel({ name: 'gps/times/alice' }, context),
+      views.stamp({ name: 'iine' }, context),
+      views.group({ name: 'SysAd' }, context),
+    ]);
+    const [user, channel, stamp, group] = (await Promise.race([headers, Bun.sleep(3000)])) ?? [];
+    expect(user?.groups.map(({ name }) => name).slice(0, 2)).toEqual(['hackathon_チーム40', 'hackathon_チーム39']);
+    expect(user?.tags.toSorted()).toEqual(['Rust', 'アルゴリズム']);
+    expect([channel?.channel.path, stamp?.creator?.name, group?.members.length]).toEqual([
+      'gps/times/alice',
+      expect.any(String),
+      4,
+    ]);
+    expect(await Promise.race([lifetime, Bun.sleep(50)])).toBeUndefined();
+
+    release.resolve();
+    const posts = world.messages.filter(({ userId }) => userId === idOf('user', 0)).length;
+    expect(await lifetime).toMatchObject({ posts: { count: posts } });
+  } finally {
+    release.resolve();
+    await blocking;
+    await blocker.close();
+  }
+});
+
+test('累計は、投稿・チャンネル・スタンプごとに求める', async () => {
+  const channelId = idOf('channel', 4);
+  const inChannel = world.messages.filter((message) => message.channelId === channelId);
+  const human = inChannel.filter(({ userId }) => ![idOf('user', 12), idOf('user', 13)].includes(userId));
+  const channel = await views.lifetime({ channel: 'gps/times/alice' }, context);
+  expect(channel.posts?.count).toBe(human.length);
+  expect(channel.subscribers?.count).toBe(world.subscribers.get(channelId)?.length);
+  expect(Object.keys(await views.lifetime({ stamp: 'iine' }, context))).toEqual(['stamps']);
+  await expect(views.lifetime({ user: 'nobody' }, context)).rejects.toThrow(NotFound);
+});
+
+const month = { period: '30d', bots: true } as const;
+const dayAgo = (days: number) => new Date(now + 9 * HOUR - days * 24 * HOUR).toISOString().slice(0, 10);
+
+test('伸びた順は、前の期間から増えた件数の多い順に並べる', async () => {
+  const all = await views.ranking({ ...month, kind: 'poster', limit: 50, offset: 0 }, context);
+  const rise = await views.ranking({ ...month, kind: 'poster', limit: 50, offset: 0, sort: 'rise' }, context);
+  const gain = ({ count, previous }: { count: number; previous: number | null }) => count - (previous ?? 0);
+  // 増えていない人は出さない。
+  const gains = all.rows.map(gain).filter((value) => value > 0);
+  expect(rise.rows.map(gain)).toEqual(gains.toSorted((a, b) => b - a));
+  expect(rise.rows.map(({ rank }) => rank)).toEqual(rise.rows.map((_, index) => index + 1));
+  expect(rise.max).toBe(gain(rise.rows[0] ?? { count: 0, previous: 0 }));
+});
+
+test('新しい順のスタンプは、使われていないものも含めて、作られた順に並べる', async () => {
+  const view = await views.ranking({ ...month, kind: 'stamp', limit: 100, offset: 0, sort: 'new' }, context);
+  const created = world.stamps.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)).map(({ id }) => id);
+  expect(view.rows.map(({ target }) => target.id)).toEqual(created);
+});
+
+test('チャンネルの地図は、どの階層でも、件数と増減が中身の合計と合う', async () => {
+  // 終わった20日間と、その前の20日間。途中の期間だと、前の期間も途中までで比べる。
+  const days = (from: number, to: number) => `${dayAgo(from)}..${dayAgo(to)}`;
+  const options = { period: days(25, 6), bots: true, kind: 'channel' } as const;
+  const map = await views.channelMap(options, context);
+  const [{ size, rows }, before] = await Promise.all([
+    views.ranking({ ...options, limit: 100, offset: 0 }, context),
+    views.ranking({ ...options, period: days(45, 26), limit: 100, offset: 0 }, context),
+  ]);
+  const inside = (base: string, list: typeof rows) =>
+    list.reduce((total, { target, count }) => {
+      const path = target.type === 'channel' ? (target.ref?.path ?? '') : '';
+      return `${path}/`.startsWith(base && `${base}/`) ? total + count : total;
+    }, 0);
+  const leaves: string[] = [];
+  const check = (nodes: MapNode[], parent: string) => {
+    expect(nodes.map(({ count }) => count)).toEqual(nodes.map(({ count }) => count).toSorted((a, b) => b - a));
+    for (const node of nodes) {
+      expect(`${node.path}/`).toStartWith(parent && `${parent}/`);
+      if (!node.nodes) {
+        leaves.push(node.path);
+        continue;
+      }
+      expect(node.nodes.length).toBeGreaterThan(1);
+      // 前の期間にだけ投稿のあったチャンネルも、階層の増減に数える。
+      expect([node.path, node.count, node.previous]).toEqual([
+        node.path,
+        inside(node.path, rows),
+        inside(node.path, before.rows),
+      ]);
+      check(node.nodes, node.path);
+    }
+  };
+  check(map.nodes, '');
+  expect([map.path, map.count, map.previous]).toEqual([null, inside('', rows), inside('', before.rows)]);
+  expect(new Set(leaves).size).toBe(size);
+  // 通知している人の数には、比べる相手がない。
+  const subscribers = await views.channelMap({ ...month, kind: 'subscribers' }, context);
+  expect(subscribers.nodes.every(({ previous }) => previous === null)).toBe(true);
+});
+
+test('チャンネルの地図と順位を、選んだ階層の中だけに絞れる', async () => {
+  const options = { ...month, kind: 'channel' } as const;
+  const all = await views.ranking({ ...options, limit: 100, offset: 0 }, context);
+  const paths = ({ rows }: typeof all) =>
+    rows.map(({ target }) => (target.type === 'channel' ? target.ref?.path : undefined));
+  // 名前は大文字と小文字を区別しない。
+  const map = await views.channelMap({ ...options, under: 'GPS' }, context);
+  const ranking = await views.ranking({ ...options, under: 'GPS', limit: 100, offset: 0 }, context);
+  expect(map.path).toBe('gps');
+  expect(paths(ranking)).toEqual(paths(all).filter((path) => `${path}/`.startsWith('gps/')));
+  expect(map.count).toBe(ranking.rows.reduce((total, { count }) => total + count, 0));
+  const subscribers = await views.current({ kind: 'subscribers', under: 'gps', limit: 100, offset: 0 }, context);
+  expect(paths(subscribers).every((path) => path?.startsWith('gps'))).toBe(true);
+  await expect(async () => views.channelMap({ ...options, under: 'ない' }, context)).toThrow();
+});
+
+test('よく話している人は、同じ条件の順位に並ぶチャンネルの分だけを返す', async () => {
+  for (const kind of ['channel', 'stampChannel'] as const)
+    for (const more of [
+      {},
+      { sort: 'rise' },
+      { under: 'gps' },
+      ...(kind === 'stampChannel' ? [{ stamp: 'iine' }] : []),
+    ] as const) {
+      const params = { ...month, kind, limit: 3, offset: 1, ...more };
+      const [{ rows }, people] = await Promise.all([views.ranking(params, context), views.people(params, context)]);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(Object.keys(people).toSorted()).toEqual(rows.map(({ target }) => target.id).toSorted());
+      for (const { users, size } of Object.values(people)) {
+        expect(users.length).toBe(Math.min(7, size));
+        expect(users[0]?.displayName).toBeTruthy();
+      }
+    }
+});
+
+test('地図で間の階層を省いたマスには、省いた階層の略した名前を添える', async () => {
+  const map = await views.channelMap({ period: 'all', bots: true, kind: 'channel' }, context);
+  const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
+  const check = (nodes: MapNode[], parent: string): number =>
+    nodes.reduce((found, node) => {
+      const skipped = node.path !== parent && parentOf(node.path) !== parent;
+      expect([node.path, node.short !== undefined]).toEqual([node.path, skipped]);
+      if (skipped) expect(node.short?.split('/')).toHaveLength(node.path.split('/').length - 1);
+      return found + Number(skipped) + (node.nodes ? check(node.nodes, node.path) : 0);
+    }, 0);
+  expect(check(map.nodes, '')).toBeGreaterThan(0);
+});
+
+test('グループは、新しい順・大きい順・自分の入っているものだけで並べられる', async () => {
+  const list = (sort: 'new' | 'size' | 'mine') => views.groups({ sort, limit: 100, offset: 0 }, context);
+  const [recent, large, mine] = await Promise.all([list('new'), list('size'), list('mine')]);
+  expect(recent.size).toBe(world.groups.length);
+  expect(large.rows.map(({ count }) => count)).toEqual(
+    world.groups.map(({ members }) => members.length).toSorted((a, b) => b - a),
+  );
+  const joined = world.groups.filter(({ members }) => members.some(({ id }) => id === idOf('user', 0)));
+  expect(mine.size).toBe(joined.length);
+  expect(mine.rows.every(({ members, count }) => members.length <= count)).toBe(true);
+});
+
+test('タグのついている人を求める', async () => {
+  const names = (await views.tagged({ name: 'Rust' }, context)).map(({ name }) => name);
+  expect(names.toSorted()).toEqual(['Bob', 'alice']);
+  expect(await views.tagged({ name: '誰にもついていない' }, context)).toEqual([]);
+});
+
+test('全期間は、一番古い投稿から数え、人ごとの図はその人の最初の投稿から描く', async () => {
+  const oldest = world.messages.filter(({ userId }) => userId === idOf('user', 0))[0];
+  const old = Date.UTC(2015, 3, 10);
+  await sql`UPDATE messages SET created_at = ${new Date(old)} WHERE id = ${oldest?.id ?? ''}`;
+  await rebuildMonths([old, Date.parse(oldest?.createdAt ?? '')].map(monthOf));
+  await publishState(now);
+  await refreshState();
+
+  const april = Date.UTC(2015, 2, 31, 15);
+  const all = { period: 'all', bots: true } as const;
+  const whole = await views.overview(all, context);
+  expect(whole.start).toBe(april);
+  expect(whole.series[0]?.data.total).toBe(world.messages.length);
+  expect(whole.series[0]?.data.counts[0]).toBe(1);
+
+  expect((await views.activity({ ...all, user: 'alice' }, context)).start).toBe(april);
+  const later = await views.activity({ ...all, user: 'Bob' }, context);
+  expect(bucketStarts(later)).toHaveLength(12);
+  for (const { data } of later.series) {
+    expect(data.counts).toHaveLength(12);
+    expect(data.counts.reduce((sum, count) => sum + count, 0)).toBe(data.total);
+  }
+  expect(later.partial).toBe(11);
+});
