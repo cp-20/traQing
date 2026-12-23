@@ -28,3 +28,16 @@ export const Members = ({ members, admins = [] }: { members: UserRef[]; admins?:
     </ul>
   );
 };
+
+export const MembersSkeleton = ({ count }: { count: number }) => (
+  <ul class="members">
+    {Array.from({ length: count }, (_, index) => (
+      <li key={index}>
+        <span class="member-blank">
+          <span class="bone avatar" style={{ width: 32, height: 32 }} />
+          <span class="bone" style={{ width: `${56 - ((index * 13) % 25)}%`, height: 14 }} />
+        </span>
+      </li>
+    ))}
+  </ul>
+);

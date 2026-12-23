@@ -1139,17 +1139,17 @@
   gap: 4px 8px;
   margin: 0 -8px -8px;
 
-  a {
+  :is(a, .member-blank) {
     display: flex;
     gap: 12px;
     align-items: center;
     height: 52px;
     padding: 0 8px;
     border-radius: 10px;
+  }
 
-    &:hover {
-      background: var(--fill);
-    }
+  a:hover {
+    background: var(--fill);
   }
 }
 

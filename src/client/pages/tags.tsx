@@ -7,7 +7,7 @@ import { useQuery } from '../lib/query';
 import { useSearchState } from '../lib/use-search-state';
 import { Icon } from '../ui/icon';
 import { Empty, Load } from '../ui/load';
-import { Members } from '../ui/members';
+import { Members, MembersSkeleton } from '../ui/members';
 import { SearchBox } from '../ui/search';
 
 // 多い順に並べると、大きい文字が先頭に固まる。名前から決まる順に混ぜて、散らばらせる。
@@ -41,6 +41,8 @@ const TagsPage = () => {
   const selected = search.get('tag') ?? undefined;
   const query = useQuery('current', { kind: 'tags', limit: 100 });
   const users = useQuery('tagged', selected === undefined ? null : { name: selected });
+  // 一覧にないタグや、一覧も届いていないときは、人数が分からない。
+  const size = query.data?.rows.find(({ target }) => target.id === selected)?.count ?? 1;
   useTitle(selected ?? 'タグ');
   return (
     <>
@@ -59,7 +61,7 @@ const TagsPage = () => {
               <Icon name="close" />
             </button>
           </header>
-          <Load query={users} skeleton={<ul class="members" />}>
+          <Load query={users} skeleton={<MembersSkeleton count={size} />}>
             {(members) => (members.length === 0 ? <Empty /> : <Members members={members} />)}
           </Load>
         </section>

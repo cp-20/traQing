@@ -99,6 +99,11 @@ for (const path of [
 // サーバーとブラウザで描画の結果が違うと、開き方によって表示が変わる。
 test('画面の中で移動しても、直接開いたときと同じ表示になる', async ({ page }) => {
   test.slow();
+  // 速い機械でも、届く前の画面を確かめてしまう間違いに気づけるよう、応答を必ず遅らせる。
+  await page.route('**/api/q/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await route.continue();
+  });
   await open(page, '/tags');
   const differences: unknown[] = [];
   for (const [path] of pages) {
@@ -112,10 +117,12 @@ test('画面の中で移動しても、直接開いたときと同じ表示に�
       link.remove();
     }, path);
     await page.waitForURL(path);
-    await expect(page.locator('main :is([aria-busy="true"], .bone)')).toHaveCount(0);
-    // 数字を送っている間は、前の数字が隣に残っている。
-    await expect(page.locator('[data-above], [data-below]')).toHaveCount(0);
-    const difference = await compareWithHtml(page, html);
+    // 読み込み中の印は、付かない場所もある。印を待たずに、結果が揃って同じになるまで比べる。
+    let difference = await compareWithHtml(page, html);
+    for (const deadline = Date.now() + 5000; difference && Date.now() < deadline;) {
+      await page.waitForTimeout(50);
+      difference = await compareWithHtml(page, html);
+    }
     if (difference) differences.push([path, difference]);
   }
   expect(differences).toEqual([]);
