@@ -55,3 +55,11 @@ for (const [name, viewport] of [
         await visit(page, `${path}?period=${period}`);
         await expectStill(0.0001);
       });
+
+test('タグを選んで、付いている人が遅れて届いても、下の一覧は動かない', async ({ page }) => {
+  const expectStill = await recordShifts(page);
+  await open(page, '/tags');
+  await visit(page, '/tags?tag=Rust');
+  await expect(page.locator('.members a').first()).toBeVisible();
+  await expectStill(0.0001);
+});
