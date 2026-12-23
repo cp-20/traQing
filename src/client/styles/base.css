@@ -126,7 +126,8 @@ small {
 }
 
 /* はみ出しを隠す枠の中では、外側に付けると欠けるので、内側に付ける。focus.test.tsが、画面の画素で確かめる。 */
-:is(.sidebar, .tabbar, .post-body, .message-stamps, .stamp-choices, .map-view, .segmented) :focus-visible {
+:is(.sidebar, .tabbar, .post-body, .message-stamps, .stamp-choices, .map-view, .segmented, .sky, .trend)
+  :focus-visible {
   outline-offset: -2px;
 }
 
@@ -141,9 +142,20 @@ dialog {
 }
 
 /* 条件を変えてから結果が届くまで、前の結果を薄くして残す。すぐ届くときは、ちらつかせない。 */
+[aria-busy] {
+  transition: opacity 0.15s ease;
+}
+
 [aria-busy='true'] {
   opacity: 0.55;
-  transition: opacity 0.15s ease 0.1s;
+  transition-delay: 0.1s;
+}
+
+/* 操作からしばらくたって届いた値では動かさない (motion.ts)。動いている途中のものは、最後まで動かす。 */
+[data-still] .chart-bars i,
+[data-still] .recap-plot i,
+[data-still] .row::before {
+  transition-duration: 0s;
 }
 
 /* 届く内容と同じ大きさの、読み込み中の目印。 */

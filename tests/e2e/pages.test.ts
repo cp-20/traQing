@@ -78,6 +78,49 @@ for (const [path, heading] of pages) {
   });
 }
 
+test('スタンプの名前は、どこでもコロンで囲む', async ({ page }) => {
+  // 名前だけだと、ふつうの言葉やユーザーのIDと見分けられない。
+  const bare = () =>
+    page.evaluate(() => {
+      const names = ['iine', 'kusa', 'naruhodo', 'party_parrot', 'sushi', 'thinking'];
+      const found = new Set<string>();
+      let shown = 0;
+      for (const item of document.querySelectorAll('body *')) {
+        if (item.closest('script, style, .markdown-body')) continue;
+        const own = [...item.childNodes].flatMap((node) => (node.nodeType === Node.TEXT_NODE ? node.nodeValue : []));
+        // 読み上げる名前も同じにする。
+        const texts = [own.join(''), ...['title', 'alt', 'aria-label'].map((name) => item.getAttribute(name))];
+        for (const text of texts) {
+          for (const name of names) {
+            if (!new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(text ?? '')) continue;
+            shown++;
+            if (!text?.includes(`:${name}:`)) found.add(`${item.tagName}.${item.className} 「${text}」`);
+          }
+        }
+      }
+      return { shown, found: [...found] };
+    });
+  for (const path of [
+    '/',
+    '/stamps',
+    '/stamps?by=new',
+    '/stamps/iine',
+    '/users/alice',
+    '/users/alice/recap/2026',
+    '/messages?stamp=iine',
+  ]) {
+    await open(page, path);
+    const { shown, found } = await bare();
+    expect({ path, found }).toEqual({ path, found: [] });
+    if (path !== '/') expect(shown).toBeGreaterThan(0);
+  }
+  await page.getByRole('button', { name: '検索' }).first().click();
+  await expect(page.getByRole('dialog').getByRole('combobox')).toBeFocused();
+  await page.keyboard.type('iin');
+  await expect(page.getByRole('dialog').getByRole('option').first()).toHaveText(/:iine:/);
+  expect((await bare()).found).toEqual([]);
+});
+
 // ブラウザは途中まで届いたHTMLも描画する。後から届く要素で位置が決まる並べ方があると、ここでずれる。
 for (const path of [
   '/',

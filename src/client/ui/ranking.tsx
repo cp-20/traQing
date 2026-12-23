@@ -93,11 +93,7 @@ const TargetText = ({ target, mixed }: LabelProps) => {
       <ShortenedPath {...target.ref} />
     );
   }
-  return (
-    <bdi class="lone-name text-clip">
-      {target.type === 'stamp' && target.ref ? target.ref.name : targetName(target)}
-    </bdi>
-  );
+  return <bdi class="lone-name text-clip">{targetName(target)}</bdi>;
 };
 
 export const TargetLabel = ({ children, ...label }: LabelProps & { children?: ComponentChildren }) => (
@@ -119,7 +115,7 @@ type RowProps = {
   row: RankingRow;
   max: number;
   compare?: boolean;
-  // 増えた件数で並べているとき。棒の長さも増えた件数で決める。
+  // 増えた件数で並べたとき。棒の長さも増えた件数で決める。
   rising?: boolean;
   // チャンネルごとの、よく話している人。並べるときだけ渡す。
   people?: Query<PeopleView>;

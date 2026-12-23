@@ -4,6 +4,7 @@ import { App } from './app';
 import type { Head } from './lib/app-context';
 import { whenIdle } from './lib/idle';
 import { hasMath, loadMathStyle } from './lib/math-style';
+import { watchActions } from './lib/motion';
 import { interceptLinks, navigate } from './lib/navigation';
 import { type Late, lateQueue, type Payload, payloadId } from './lib/payload';
 import { QueryError, QueryStore } from './lib/query';
@@ -100,4 +101,6 @@ const start = async () => {
 };
 
 installStyleUnits();
+// popstateは登録した順に届くので、画面を描き替える処理より先に登録する。
+watchActions();
 void start();

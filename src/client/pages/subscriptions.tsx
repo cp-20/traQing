@@ -106,13 +106,7 @@ const SubscriptionsPage = () => {
             onChange={(level) => update({ level: level === 'all' ? undefined : level, page: undefined })}
           />
         </header>
-        <PagedRanking
-          query={query}
-          bare
-          compare={false}
-          extra={(row) => <LevelSelect key={row.target.id} row={row} />}
-          {...page}
-        />
+        <PagedRanking query={query} bare extra={(row) => <LevelSelect key={row.target.id} row={row} />} {...page} />
       </section>
     </>
   );

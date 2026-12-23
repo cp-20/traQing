@@ -53,7 +53,7 @@ const StampPage = ({ params: { name = '' } }: PageProps) => {
       </div>
       <section class="section">
         <Heading title="投稿" icon="message" path={`/messages?stamp=${encodeURIComponent(ref?.name ?? name)}`} />
-        <Posts query={posts} count={6} stamp={ref} />
+        <Posts query={posts} count={6} />
       </section>
     </Existing>
   );

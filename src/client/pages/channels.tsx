@@ -3,6 +3,7 @@ import { useHref, useTitle } from '../lib/app-context';
 import { navigate } from '../lib/navigation';
 import { targetPath } from '../lib/paths';
 import { useSearchState } from '../lib/use-search-state';
+import { AreaMap, ChannelPlace } from '../ui/area-map';
 import { Explorer } from '../ui/explorer';
 import { SearchBox } from '../ui/search';
 import { type Option, Segmented } from '../ui/tabs';
@@ -30,7 +31,7 @@ const ChannelsPage = () => {
         />
         <SearchBox type="channel" onSelect={(hit) => void navigate(href(targetPath(hit) ?? '/channels'))} />
       </header>
-      <Explorer kind={kind} />
+      <Explorer kind={kind} figure={<AreaMap kind={kind} />} place={(path) => <ChannelPlace path={path} />} />
     </>
   );
 };

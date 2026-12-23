@@ -13,12 +13,28 @@ const animations = (page: Page) =>
 
 const settled = (page: Page) => expect.poll(() => animations(page)).toEqual([]);
 
+// 遅れて届いた結果は動かさないので、動きを確かめる前に1度開いて、結果を画面に覚えさせておく。
+const rehearse = async (page: Page, act: () => Promise<unknown>, undo: () => Promise<unknown>) => {
+  const { href } = new URL(page.url());
+  await act();
+  await expect(page).not.toHaveURL(href);
+  await page.waitForLoadState('networkidle');
+  await undo();
+  await expect(page).toHaveURL(href);
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  await settled(page);
+};
+
 test.describe('動きを付けるとき', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
   test('期間を変えると、棒・数字・順位が前の状態から動き、最後は正しい位置で止まる', async ({ page }) => {
     await open(page, '/?period=2026-11&bots=0');
-    await settled(page);
+    await rehearse(
+      page,
+      () => page.keyboard.press('['),
+      () => page.keyboard.press(']'),
+    );
     await page.keyboard.press('[');
     await expect(page).toHaveURL(/2026-10/);
     await expect.poll(async () => (await animations(page)).some((name) => name === 'row')).toBe(true);
@@ -51,7 +67,11 @@ test.describe('動きを付けるとき', () => {
 
   test('続けて並べ替えても、行は目で見えている場所から向きを変え、飛ばない', async ({ page }) => {
     await open(page, '/users?period=2026-11&bots=0');
-    await settled(page);
+    await rehearse(
+      page,
+      () => page.getByRole('radio', { name: '伸びた順' }).check(),
+      () => page.getByRole('radio', { name: '多い順' }).check(),
+    );
     const jumps = await page.evaluate(async () => {
       const row = () => document.querySelector<HTMLElement>('.rows .row[data-key]:nth-child(3)');
       const key = row()?.dataset.key;
@@ -80,7 +100,7 @@ test.describe('動きを付けるとき', () => {
     await settled(page);
     const seen = await page.evaluate(async () => {
       const names: string[] = [];
-      document.querySelectorAll<HTMLElement>('.map-cell[data-picture]')[2]?.click();
+      document.querySelectorAll<HTMLElement>('.sky-face')[2]?.click();
       for (let frame = 0; frame < 60; frame++) {
         await new Promise(requestAnimationFrame);
         for (const { effect } of document.getAnimations()) {
@@ -131,8 +151,12 @@ test.describe('動きを付けるとき', () => {
 
   test('チャンネルの地図は、押した区画から広がり、戻ると元の区画まで縮む', async ({ page }) => {
     await open(page, '/channels?period=all');
-    await settled(page);
     const map = page.locator('.map-roots');
+    await rehearse(
+      page,
+      () => map.locator('> .map-group > .map-label > span').first().click(),
+      () => page.goBack(),
+    );
     const path = await map.locator('> .map-group').first().getAttribute('data-path');
     // 動き始めの見た目を、同じ階層の区画が占めていた広さと比べる。
     const start = () =>
@@ -162,10 +186,64 @@ test.describe('動きを付けるとき', () => {
     await settled(page);
   });
 
+  test('応答が遅いときは、届いた内容を動かさずに替える', async ({ page }) => {
+    test.slow();
+    // 操作してしばらくたってから動き出すと、何が起きたのか分からない。
+    const flows: [string, (page: Page) => Promise<unknown>][] = [
+      ['/users?period=2026-11', (page) => page.getByRole('radio', { name: 'つけたスタンプ' }).check()],
+      ['/users?period=2026-11', (page) => page.getByRole('radio', { name: '伸びた順' }).check()],
+      ['/channels?period=all', (page) => page.locator('.map-label > span').first().click()],
+      ['/?period=2026-11', (page) => page.keyboard.press('[')],
+      ['/groups', (page) => page.getByRole('radio', { name: '大きい' }).check()],
+      ['/playground', (page) => page.locator('.sidebar').getByRole('link', { name: 'グループ' }).click()],
+      ['/playground', (page) => page.locator('.sidebar').getByRole('link', { name: 'ユーザー' }).click()],
+    ];
+    await page.addInitScript(() => {
+      const moved: string[] = [];
+      Object.assign(window, { moved });
+      const note = (item: Element, what: string) => moved.push(`${item.tagName}.${item.className} ${what}`);
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        note(this, 'animate');
+        return animate.apply(this, args);
+      };
+      document.addEventListener('transitionrun', ({ target, propertyName }) => {
+        // 前の結果を薄くして待ち、届いたら戻すところは動かしてよい。
+        if (propertyName !== 'opacity') note(target as Element, propertyName);
+      });
+    });
+    for (const [path, act] of flows) {
+      const released = Promise.withResolvers<void>();
+      await open(page, path);
+      await settled(page);
+      await page.route('**/api/q/**', async (route) => {
+        await released.promise;
+        await route.continue();
+      });
+      await act(page);
+      const waiting = page.locator('main :is([aria-busy="true"], [aria-label="読み込んでいます"])');
+      await expect(waiting.first()).toBeAttached();
+      // 操作そのものへの反応 (選んだ印が滑るなど) が終わるまで待つ。
+      await page.waitForTimeout(700);
+      const before = await page.evaluate(() => (window as unknown as { moved: string[] }).moved.splice(0));
+      // 届く前の古い結果を、新しい選択に合わせて動かさない。
+      expect({ path, before: before.filter((name) => /row|digit|data-key|chart/.test(name)) }).toEqual({
+        path,
+        before: [],
+      });
+      released.resolve();
+      await expect(waiting).toHaveCount(0);
+      await page.waitForTimeout(200);
+      const after = await page.evaluate(() => [...new Set((window as unknown as { moved: string[] }).moved)]);
+      expect({ path, after }).toEqual({ path, after: [] });
+      await page.unroute('**/api/q/**');
+    }
+  });
+
   test('画面が動いている間も、次の操作を受け付ける', async ({ page, log }) => {
     await open(page, '/users?period=all');
     await settled(page);
-    await page.locator('.map-cell[data-picture]').first().click();
+    await page.locator('.sky-face').first().click();
     await expect(page).toHaveURL(/\/users\/\w+/);
     await page.locator('.sidebar').getByRole('link', { name: 'タグ' }).click({ timeout: 1000 });
     await expect(page).toHaveURL(/\/tags/);
@@ -204,7 +282,7 @@ test('動きを減らす設定では、何も動かさずに切り替える', as
   await watch();
   await page.locator('.sidebar').getByRole('radio', { name: 'ダーク' }).check();
   await watch();
-  await page.locator('.map-cell[data-picture]').first().click();
+  await page.locator('.sky-face').first().click();
   await watch();
   await expect(page).toHaveURL(/\/users\/\w+/);
   await open(page, '/channels?period=all');

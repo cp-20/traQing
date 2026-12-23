@@ -63,27 +63,41 @@ test('図の表示は、端のマスを指しても画面からはみ出さな�
   }
 });
 
-test('ユーザーは学年ごとに顔を敷き詰め、押すとその人へ、学年を押すと中へ入る', async ({ page }) => {
+test('ユーザーは、学年ごとの列に件数の高さで浮かべ、学年を押すとその学年だけになる', async ({ page }) => {
   await open(page, '/users?period=all&bots=1');
-  const faces = page.locator('.map-cell[data-picture="user"]');
+  const faces = page.locator('.sky-face');
   await expect(faces).toHaveCount(14);
-  // 区画の広さは、中の人の件数の合計に比例する。
-  const names = await page.locator('.map-roots > .map-group > .map-label > span:first-child').allTextContents();
-  expect(names.toSorted()).toEqual(['@23B', '@24B', 'Bot', 'その他']);
-  // 顔は、切り抜いてもゆがまない。
-  const fits = await faces
-    .locator('.avatar')
-    .evaluateAll((images) =>
-      images.map((image) => [
-        getComputedStyle(image).objectFit,
-        image.clientWidth === image.parentElement?.clientWidth,
-      ]),
-    );
-  for (const fit of fits) expect(fit).toEqual(['cover', true]);
+  expect(await page.locator('.sky-column > strong').allTextContents()).toEqual(['@24B', '@23B', 'その他', 'Bot']);
+  // 表示名は自由に変えられるので、IDを添えて誰なのかを分かるようにする。
+  const names = await page.locator('.sky-face > b').allTextContents();
+  expect(names.length).toBeGreaterThan(5);
+  expect(names.filter((name) => !/^@[\w-]+$/.test(name))).toEqual([]);
+  // 顔と名前は、ほかの顔に隠れない。
+  const hidden = await faces.evaluateAll((items) => {
+    const boxes = items.map((item) => {
+      const { left, top, width } = item.getBoundingClientRect();
+      const name = item.querySelector('b')?.getBoundingClientRect();
+      return { x: left + width / 2, y: top + width / 2, radius: width / 2, name };
+    });
+    return boxes.flatMap((one, index) =>
+      boxes.filter(
+        ({ x, y, radius, name }, other) =>
+          other !== index &&
+          (Math.hypot(one.x - x, one.y - y) < one.radius + radius - 1 ||
+            (name !== undefined &&
+              Math.hypot(
+                Math.max(name.left - one.x, 0, one.x - name.right),
+                Math.max(name.top - one.y, 0, one.y - name.bottom),
+              ) <
+                one.radius - 1)),
+      ),
+    ).length;
+  });
+  expect(hidden).toBe(0);
   await faces.first().hover();
-  await expect(page.locator('.area-map .tip')).toContainText(/\d/);
+  await expect(page.locator('.sky .tip')).toContainText(/@[\w-]+[\d,]+/);
 
-  await page.locator('.map-label', { hasText: '@23B' }).locator('span').first().click();
+  await page.locator('.sky-column', { hasText: '@23B' }).locator('strong').click();
   await expect(page).toHaveURL((url) => url.searchParams.get('in') === '@23B');
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
   await expect(faces).toHaveCount(5);
@@ -95,28 +109,88 @@ test('ユーザーは学年ごとに顔を敷き詰め、押すとその人へ�
   await expect(page).toHaveURL(href ?? '');
 });
 
-test('スタンプは多いほど広いマスに描き、順位にはよくつけている人の顔を添える', async ({ page }) => {
-  await open(page, '/stamps?period=all');
-  const cells = page.locator('.map-cell[data-picture="stamp"]');
-  await expect(cells).toHaveCount(14);
-  const areas = await cells.evaluateAll((items) =>
-    items.map((item) => item.getBoundingClientRect().width * item.getBoundingClientRect().height),
-  );
-  for (const [index, area] of areas.entries()) expect(area).toBeLessThan((areas[index - 1] ?? Infinity) * 1.02);
-  // 絵は切り抜かず、マスからはみ出さない。
-  const outside = await cells.evaluateAll(
-    (items) =>
-      items.filter((item) => {
-        const cell = item.getBoundingClientRect();
-        const image = item.querySelector('img')?.getBoundingClientRect() ?? new DOMRect();
-        return image.top < cell.top || image.bottom > cell.bottom || image.width < 8;
+test('スタンプは日ごとに積み上げ、指すとほかの日の同じスタンプも浮かび、日付を押すと期間を絞る', async ({ page }) => {
+  await open(page, '/stamps');
+  const towers = page.locator('.trend li');
+  await expect(towers).toHaveCount(30);
+  // 下の端と段の幅が揃い、絵は切り抜かず、段からはみ出さない。
+  const { bottoms, outside } = await page.locator('.trend').evaluate((trend) => {
+    const cells = [...trend.querySelectorAll('.tower > a')];
+    return {
+      bottoms: new Set(
+        [...trend.querySelectorAll('.tower')].map((tower) => Math.round(tower.getBoundingClientRect().bottom)),
+      ).size,
+      outside: cells.filter((cell) => {
+        const [frame, image] = [cell, cell.querySelector('img') ?? cell].map((item) => item.getBoundingClientRect());
+        return !frame || !image || image.top < frame.top || image.bottom > frame.bottom || image.width < 20;
       }).length,
-  );
-  expect(outside).toBe(0);
+    };
+  });
+  expect([bottoms, outside]).toEqual([1, 0]);
+  const first = page.locator('.tower > a').first();
+  const label = (await first.getAttribute('aria-label')) ?? '';
+  await first.hover();
+  await expect(page.locator('.trend .tip')).toContainText(/^:[\w-]+:\d/);
+  expect(label.split(' ')[0]).toBe(await page.locator('.trend .tip > span').first().textContent());
+  const linked = await page
+    .locator('.tower > [data-linked]')
+    .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')?.split(' ')[0]));
+  expect(new Set(linked)).toEqual(new Set(linked.length > 0 ? [label.split(' ')[0]] : []));
+
+  const day = page.locator('.tower-label').nth(20);
+  const date = await day.textContent();
+  await day.click();
+  await expect(page).toHaveURL((url) => /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('period') ?? ''));
+  const [, month, date2] = (new URL(page.url()).searchParams.get('period') ?? '').split('-').map(Number);
+  expect(`${month}/${date2}`).toBe(date);
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  await expect(page.locator('button.tower-label')).toHaveCount(0);
+
   await expect(page.locator('.rows .row-people .avatar').first()).toBeVisible();
   await page.getByRole('radio', { name: '新しい' }).check();
   await expect(page).toHaveURL(/by=new/);
   await expect(page.locator('.stamp-wall a')).toHaveCount(14);
+});
+
+test('グループは人数に合わせた大きさの輪に並べ、顔を指すとほかの輪の同じ人も浮かび上がる', async ({ page }) => {
+  await open(page, '/groups?sort=size');
+  const groups = page.locator('.huddles > li');
+  expect(await groups.count()).toBeGreaterThan(3);
+  const sizes = await groups.evaluateAll((items) =>
+    items.map((item) => {
+      const circle = item.querySelector('.huddle')?.getBoundingClientRect() ?? new DOMRect();
+      const faces = [...item.querySelectorAll('.huddle > span')].map((face) => face.getBoundingClientRect());
+      return {
+        width: Math.round(circle.width),
+        // 顔は輪の外へ出ない。
+        inside: faces.every(
+          (face) =>
+            Math.hypot(
+              face.left + face.width / 2 - circle.left - circle.width / 2,
+              face.top + face.height / 2 - circle.top - circle.height / 2,
+            ) +
+              face.width / 2 <
+            circle.width / 2,
+        ),
+      };
+    }),
+  );
+  expect(sizes.filter(({ inside }) => !inside)).toEqual([]);
+  const widths = sizes.map(({ width }) => width);
+  expect(widths).toEqual(widths.toSorted((a, b) => b - a));
+  expect(widths[0]).toBeGreaterThan(widths.at(-1) ?? Infinity);
+  // traQと同じく、グループの名前は@から始める。
+  const names = await groups.locator('strong').allTextContents();
+  expect(names.filter((name) => !name.startsWith('@'))).toEqual([]);
+
+  const repeated = await page.locator('.huddle > [data-of]').evaluateAll((faces) => {
+    const ids = faces.map((face) => face.getAttribute('data-of'));
+    return ids.find((id, index) => ids.indexOf(id) !== index);
+  });
+  const same = page.locator(`.huddle > [data-of="${repeated}"]`);
+  await same.first().hover();
+  await expect(page.locator('.huddles [data-linked]')).toHaveCount(await same.count());
+  await expect(page.locator('.huddles .tip')).toContainText(new RegExp(`@[\\w-]+.*${await same.count()}つに参加`));
 });
 
 test('図の隙間を通っても、指しているものの印と値が消えない', async ({ page }) => {
@@ -194,7 +268,7 @@ test('チャンネルの地図は、広さによらず隙間なく埋まり、�
 
 test('チャンネルの地図は、階層の中へ入ると順位もその階層だけになり、道のりから戻れる', async ({ page }) => {
   await open(page, '/channels?period=all');
-  const total = page.locator('.map-path > strong .sr-only');
+  const total = page.locator('.figure-header > strong .sr-only');
   const whole = await total.textContent();
   const group = page.locator('.map-roots > .map-group').first();
   const path = (await group.getAttribute('data-path')) ?? '';
@@ -205,7 +279,7 @@ test('チャンネルの地図は、階層の中へ入ると順位もその階�
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
   // 図の中を行き来している間に、画面が先頭へ戻ると場所を見失う。
   expect(await page.evaluate(() => scrollY)).toBe(scrolled);
-  await expect(page.locator('.map-path [aria-current]')).toHaveText(path);
+  await expect(page.locator('.figure-header [aria-current]')).toHaveText(path);
   await expect(total).not.toHaveText(whole ?? '');
   const links = await page
     .locator('.rows a[href^="/channels/"]')
@@ -218,7 +292,7 @@ test('チャンネルの地図は、階層の中へ入ると順位もその階�
   await page.goBack();
   // 読み直しても同じ場所を開く。
   await page.reload();
-  await expect(page.locator('.map-path [aria-current]')).toHaveText(path);
+  await expect(page.locator('.figure-header [aria-current]')).toHaveText(path);
   await page.getByRole('link', { name: 'すべてのチャンネル' }).click();
   await expect(page).not.toHaveURL(/in=/);
   await expect(total).toHaveText(whole ?? '');

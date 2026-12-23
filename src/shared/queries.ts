@@ -3,6 +3,8 @@ import type { RecapComparison, RecapView } from './recap';
 import type {
   ActivityView,
   ChannelView,
+  CrowdKind,
+  CrowdView,
   LifetimeView,
   CurrentKind,
   GatheringsView,
@@ -21,6 +23,7 @@ import type {
   Sort,
   StampView,
   SubscriptionsView,
+  TrendView,
   UserRef,
   UserView,
   OverviewView,
@@ -80,6 +83,8 @@ export type Queries = {
   };
   current: { params: Under & Page & { kind: CurrentKind }; result: Ranking };
   map: { params: Period & Under & { kind: MapKind }; result: MapView };
+  crowd: { params: Period & Under & { kind: CrowdKind }; result: CrowdView };
+  trend: { params: Period; result: TrendView };
   posts: { params: Period & Omit<ScopeParams, 'group' | 'user'> & Page; result: PostsView };
   user: { params: { name: string }; result: UserView };
   channel: { params: { name: string }; result: ChannelView };

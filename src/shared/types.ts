@@ -10,14 +10,15 @@ export type Me = UserRef;
 
 export type RankingKind = 'poster' | 'channel' | 'giver' | 'receiver' | 'stampChannel' | 'stamp';
 export type CurrentKind = 'members' | 'groups' | 'taggedUsers' | 'tags' | 'subscribers';
-export type MapKind = RankingKind | 'groups' | 'taggedUsers' | 'subscribers';
+export type MapKind = 'channel' | 'stampChannel' | 'subscribers';
+export type CrowdKind = 'poster' | 'giver' | 'receiver' | 'groups' | 'taggedUsers';
 // 件数の多い順、前の期間から増えた件数の多い順、新しく作られた順。
 export type Sort = 'count' | 'rise' | 'new';
 
 // 領域の幅と高さに対する割合 (%) で表した、左上の位置と大きさ。
 export type Box = [x: number, y: number, width: number, height: number];
 // 横長の画面と縦長の画面では、詰め方を変える。
-export type Placed = { wide: Box; narrow: Box };
+export type Placed<T> = { wide: T; narrow: T };
 
 // 名前を引けなかった対象 (削除されたチャンネルなど) はrefがnullになる。
 export type Target =
@@ -41,17 +42,49 @@ export type Ranking = {
   // 対象の数と、件数の合計。
   size: number;
   total: number;
-  // 1位の件数。棒の長さの基準にする。
+  // 増えた件数の順に並べたとき。
+  rising: boolean;
+  // 1位の件数か、増えた件数。棒の長さの基準にする。
   max: number;
 };
 
-// 地図の1区画。下の階層があればnodesに入れ子で並べ、件数はその合計にする。userとstampは、マスに描く絵。
+// 地図の1区画。下の階層があればnodesに入れ子で並べ、件数はその合計にする。
 // restは、1マスにまとめた残りの数。そのときのpathは、まとめた階層を指す。
 // shortは、間の階層を省いて描くときに、省いた階層の名前を略すのに使う (ChannelRefと同じ)。
-export type MapNode = Compared &
-  Placed & { path: string; short?: string; rest?: number; nodes?: MapNode[]; user?: UserRef; stamp?: StampRef };
-// pathは、見ている階層。全体のときはnullになる。ユーザーの階層は学年で、グループの名前に@を付けたもの。
+export type MapNode = Compared & Placed<Box> & { path: string; short?: string; rest?: number; nodes?: MapNode[] };
+// pathは、見ている階層。全体のときはnullになる。
 export type MapView = Compared & { path: string | null; nodes: MapNode[] };
+
+// 丸の中心の位置 (図の幅と高さに対する%) と、直径と、添える名前の幅 (図の幅に対する%)。名前を添えないときは0。
+export type Spot = [x: number, y: number, size: number, caption: number];
+
+// 学年ごとの列に、件数の高さで浮かべた顔。restは、描ききれない人数。
+export type CrowdSection = Compared &
+  Placed<[left: number, width: number]> & {
+    // 学年のグループの名前に@を付けたもの。
+    name: string;
+    rest: number;
+    people: (Compared & Placed<Spot> & { user: UserRef })[];
+  };
+export type CrowdView = Compared & {
+  // 見ている学年。全体のときはnullになる。
+  path: string | null;
+  // 狭い画面での図の幅 (px)。画面のほうが広いときは、顔の大きさを変えずに間を空ける。
+  width: number;
+  sections: CrowdSection[];
+  // 高さの目盛り (上からの%)。
+  ticks: (Placed<number> & { value: number })[];
+};
+
+// 刻みごとの、ふだんより多く使われたスタンプ。timesは、期間全体の割合から見込まれる数の何倍か。
+export type TrendColumn = {
+  start: number;
+  end: number;
+  count: number;
+  stamps: { stamp: StampRef; count: number; times: number }[];
+};
+// acrossは、1列の横に並べる数。
+export type TrendView = Compared & { bucket: Bucket; across: number; columns: TrendColumn[] };
 
 // 順位に並ぶもの (チャンネルかスタンプ) ごとの、件数の多い人の上位と、全員の数。
 export type People = { users: UserRef[]; size: number };
@@ -151,7 +184,8 @@ export type MessageView = {
 };
 
 export type PostRow = { rank: number; count: number; message: MessageView };
-export type PostsView = { rows: PostRow[]; size: number };
+// stampは、件数をそのスタンプだけで数えたとき。
+export type PostsView = { rows: PostRow[]; size: number; stamp: StampRef | null };
 
 export type DataInfo = { version: string; syncedAt: number };
 

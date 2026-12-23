@@ -15,8 +15,8 @@
   }
 }
 
-/* 見ている階層までの道のりと、その合計。 */
-.map-path {
+/* 図で見ている範囲と、その合計。 */
+.figure-header {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -31,7 +31,7 @@
   }
 }
 
-.map-name {
+.figure-name {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -39,7 +39,7 @@
 }
 
 /* マスの色と同じ混ぜ方で、両端をいちばん濃い色にする。 */
-.map-legend {
+.figure-legend {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -242,85 +242,308 @@
     outline: 2px solid var(--text);
     outline-offset: -2px;
   }
+}
 
-  /* 顔でマスを埋め、広いマスでは下の端に名前と件数の帯を重ねる。 */
-  &[data-picture='user'] {
-    background: var(--fill) padding-box;
+/* 学年を横に、件数を高さにして顔を浮かべる。寸法は、サーバーの配置の計算 (layout.ts) と揃える。 */
+.sky {
+  /* 図の幅の1%。顔の大きさに使う。 */
+  --unit: 1cqi;
 
-    .avatar {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      border-radius: 0;
-    }
+  position: relative;
+  aspect-ratio: 1088 / 560;
+  container-type: inline-size;
 
-    > span {
-      position: absolute;
-      inset: auto 0 0;
-      display: none;
-      gap: 6px;
-      align-items: baseline;
-      justify-content: space-between;
-      padding: 4px 8px;
-      background: color-mix(in oklab, var(--surface) 88%, transparent);
+  &.bone {
+    --width: 960;
 
-      @container (width >= 72px) and (height >= 80px) {
-        display: flex;
-      }
-    }
+    display: block;
+    max-width: none;
+  }
+}
 
-    b {
-      -webkit-line-clamp: 1;
-    }
+.sky-column,
+.sky-face,
+.sky-tick {
+  --x: var(--wx);
+  --y: var(--wy);
+  --s: var(--ws);
+  --c: var(--wc);
 
-    small {
-      display: none;
+  position: absolute;
+  top: calc(var(--y) * 1%);
+  left: calc(var(--x) * 1%);
+}
 
-      @container (width >= 120px) and (height >= 80px) {
-        display: block;
-      }
-    }
+.sky-tick {
+  right: 0;
+  left: 0;
+  font-size: 0.6875rem;
+  font-style: normal;
+  line-height: 1;
+  color: var(--muted);
+  border-top: 1px solid color-mix(in oklab, var(--text) 7%, transparent);
+
+  &::before {
+    display: block;
+    height: 4px;
+    content: '';
+  }
+}
+
+/* 列そのものを、その学年だけを見るリンクにする。名前は下の端に置く。 */
+.sky-column {
+  top: 0;
+  bottom: 0;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  width: calc(var(--s) * 1%);
+  font-size: 0.75rem;
+  border-radius: 12px;
+
+  &:is(a):hover {
+    background: color-mix(in oklab, var(--text) 4%, transparent);
   }
 
-  /* 絵は形が違うので、切り抜かずに全体を見せる。 */
-  &[data-picture='stamp'] > span {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-    gap: 2px;
-    place-items: center;
+  /* 枠が、端にある顔の下に隠れないようにする。 */
+  &:focus-visible {
+    z-index: 1;
+  }
+
+  > strong {
+    font-size: 0.8125rem;
+    line-height: 20px;
+  }
+
+  > .change {
+    height: 18px;
+  }
+
+  > .face-more {
+    margin-bottom: 2px;
+    font-size: 0.6875rem;
+    color: var(--muted);
+  }
+}
+
+.sky-face {
+  width: calc(var(--s) * var(--unit));
+  aspect-ratio: 1;
+  margin: calc(var(--s) * var(--unit) / -2) 0 0 calc(var(--s) * var(--unit) / -2);
+  border-radius: 50%;
+
+  > .avatar {
+    display: block;
+    width: 100%;
     height: 100%;
-    padding: 14%;
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--text) 14%, transparent);
+  }
 
-    .stamp {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
+  > b {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    width: calc(var(--c) * var(--unit));
+    overflow: hidden;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 14px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
 
-    > :is(b, small) {
-      display: none;
-      max-width: 100%;
-    }
+  &[data-pointed] {
+    z-index: 2;
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+  }
+}
 
-    @container (width >= 56px) and (height >= 72px) {
-      grid-template-rows: minmax(0, 1fr) auto;
-      padding: 10px 8px 6px;
+/* 塔を並べる。1段の高さは、いちばん高い塔が枠に収まる大きさにする。 */
+.trend-scroll {
+  container-type: inline-size;
+}
 
-      > small {
-        display: block;
-      }
-    }
+.trend {
+  --cell: min(36px, 100cqi / (var(--columns) * var(--across)));
 
-    @container (width >= 112px) and (height >= 112px) {
-      grid-template-rows: minmax(0, 1fr) auto auto;
+  position: relative;
+  height: 352px;
 
-      > b {
-        display: block;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-    }
+  &.bone {
+    display: block;
+  }
+
+  /* 列の幅は、本数から先に決める。 */
+  > ol {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    height: 100%;
+  }
+
+  li {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 28px;
+    justify-items: center;
+  }
+}
+
+/* 下から積む。中身の高さにすると、HTMLが途中まで届いたときに塔ごと動く。 */
+.tower {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: flex-start;
+  width: calc(var(--cell) * var(--across));
+
+  > a {
+    display: grid;
+    place-items: center;
+    width: var(--cell);
+    height: var(--cell);
+    border-radius: 8px;
+  }
+
+  .stamp {
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+  }
+}
+
+.tower-label {
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 28px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  border-radius: 8px;
+
+  &:is(button):hover {
+    color: var(--text);
+    background: var(--fill);
+  }
+}
+
+/* 指したものと同じものだけを残して、図全体に薄い幕を下ろす。1つずつ薄くすると、数百枚を描き直すことになる。 */
+.trend,
+.huddles {
+  &::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    content: '';
+    background: var(--surface);
+    opacity: 0;
+  }
+
+  &[data-linking]::after {
+    opacity: 0.64;
+  }
+
+  [data-linked] {
+    z-index: 2;
+  }
+}
+
+.tower > [data-linked] {
+  position: relative;
+}
+
+.tower > [data-pointed] {
+  background: var(--fill);
+}
+
+/* 顔で組んだ輪。人が多いほど大きい。小さい輪は、大きい輪の隙間に詰める。
+   場所は前に並ぶものだけで決まるので、HTMLが途中まで届いたときも、先に出ていたものは動かない。 */
+.huddles {
+  --face: var(--wide-face);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  grid-auto-rows: 8px;
+  grid-auto-flow: dense;
+  column-gap: 8px;
+
+  &.bone {
+    display: block;
+    height: 1600px;
+  }
+
+  > li {
+    position: relative;
+    grid-row: span var(--wide-rows);
+    grid-column: span var(--span);
+    min-width: 0;
+  }
+
+  > li > a {
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+  }
+
+  strong {
+    display: -webkit-box;
+    width: 0;
+    min-width: 100%;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .tip {
+    z-index: 3;
+  }
+}
+
+.huddle {
+  position: relative;
+  width: calc(var(--face) * var(--across));
+  aspect-ratio: 1;
+  background: var(--fill);
+  border-radius: 50%;
+
+  > span {
+    position: absolute;
+    width: var(--face);
+    height: var(--face);
+    margin: calc(var(--face) * -0.5) 0 0 calc(var(--face) * -0.5);
+    border-radius: 50%;
+  }
+
+  .avatar {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  > .face-more {
+    display: grid;
+    place-items: center;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary);
+    background: color-mix(in oklab, var(--text) 12%, var(--surface));
+  }
+
+  > [data-pointed] {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
   }
 }
 
@@ -466,13 +689,94 @@
   }
 
   /* 桁数によって折り返しが変わらないよう、道のりと件数の段を分ける。 */
-  .map-path > :is(:first-child, .map-legend) {
+  .figure-header > :is(:first-child, .figure-legend) {
     flex: 0 0 100%;
   }
 
   /* 押すとそのまま個別の画面へ移るので、狭い画面では出さない。 */
   .map-stage > .tip {
     display: none;
+  }
+
+  /* 画面に収まらない学年は、横に送って見る。 */
+  .sky-scroll {
+    padding-inline: 16px;
+    margin-inline: -16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    .tip {
+      display: none;
+    }
+  }
+
+  /* 画面が図より広いときは、顔の大きさを変えずに、横の間を空ける。 */
+  .sky {
+    --unit: calc(var(--width) * 0.01px);
+
+    width: max(100%, var(--width) * 1px);
+    height: 480px;
+    aspect-ratio: auto;
+  }
+
+  .sky-column,
+  .sky-face,
+  .sky-tick {
+    --x: var(--nx);
+    --y: var(--ny);
+    --s: var(--ns);
+    --c: var(--nc);
+  }
+
+  /* 新しいほうを先に見せる。 */
+  .trend-scroll {
+    display: flex;
+    flex-direction: row-reverse;
+    overflow-x: auto;
+    scrollbar-width: none;
+    container-type: normal;
+
+    .tip {
+      display: none;
+    }
+  }
+
+  .trend {
+    --cell: 34px;
+
+    flex: none;
+    height: 334px;
+
+    &.bone {
+      width: 100%;
+    }
+
+    > ol {
+      grid-template-columns: repeat(var(--columns), calc(var(--cell) * var(--across)));
+    }
+  }
+
+  .huddles {
+    --face: var(--narrow-face);
+
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: 6px;
+
+    > li {
+      grid-row: span var(--narrow-rows);
+    }
+
+    strong {
+      font-size: 0.75rem;
+    }
+
+    .face-more {
+      font-size: 0.625rem;
+    }
+
+    .tip {
+      display: none;
+    }
   }
 
   .stamp-wall {

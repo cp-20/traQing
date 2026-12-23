@@ -107,6 +107,17 @@
     width: 100%;
   }
 
+  /* 名前のすぐ後ろに印を置く。 */
+  &[data-marked] {
+    display: flex;
+    align-items: baseline;
+
+    > span {
+      width: auto;
+      min-width: 0;
+    }
+  }
+
   /* 要る幅があれば上限なし、なければ0になる。 */
   > span > span,
   i {

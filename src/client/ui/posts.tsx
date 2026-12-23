@@ -1,20 +1,18 @@
-import type { PostsView, StampRef } from '@/shared/types';
+import type { PostsView } from '@/shared/types';
 import { Post, PostSkeleton } from '../message/message';
 import { columnsOf } from '../message/columns';
 import type { Query } from '../lib/query';
 import { Deferred } from './deferred';
 import { Empty, Load } from './load';
 
-type ListProps = { posts: PostsView; stamp?: StampRef };
-
-export const PostList = ({ posts, stamp }: ListProps) => {
+export const PostList = ({ posts }: { posts: PostsView }) => {
   const columns = columnsOf(posts.rows.map(({ message }) => message));
   return (
     <ol class="posts">
       {posts.rows.map(({ rank, count, message }, index) => (
         <li key={message.id} data-column={columns[index]}>
           <Deferred>
-            <Post message={message} rank={rank} count={count} stamp={stamp} />
+            <Post message={message} rank={rank} count={count} stamp={posts.stamp ?? undefined} />
           </Deferred>
         </li>
       ))}
@@ -32,10 +30,10 @@ export const PostsSkeleton = ({ count }: { count: number }) => (
   </ol>
 );
 
-type Props = { query: Query<PostsView>; count: number; stamp?: StampRef };
+type Props = { query: Query<PostsView>; count: number };
 
-export const Posts = ({ query, count, stamp }: Props) => (
+export const Posts = ({ query, count }: Props) => (
   <Load query={query} skeleton={<PostsSkeleton count={count} />}>
-    {(posts) => (posts.rows.length === 0 ? <Empty /> : <PostList posts={posts} stamp={stamp} />)}
+    {(posts) => (posts.rows.length === 0 ? <Empty /> : <PostList posts={posts} />)}
   </Load>
 );

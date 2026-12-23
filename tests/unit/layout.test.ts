@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mapFrame, nest, squarify, squarifyWithRest } from '@/server/layout';
+import { float, mapFrame, nest, skies, squarify, squarifyWithRest } from '@/server/layout';
 import type { Box } from '@/shared/types';
 
 const values = Array.from({ length: 50 }, (_, index) => Math.round(2000 / (index + 1)) + 20);
@@ -81,3 +81,72 @@ test('並べるものがないときや1つだけのときも、計算できる'
   ]);
   expect(squarify([7], 2)).toEqual([[0, 0, 100, 100]]);
 });
+
+// 学年ごとの人数と、件数の散らばりが違う例。
+const crowds = Object.entries({
+  人数に差がある: [26, 43, 32, 22, 6, 8, 1, 1, 1],
+  '1つの学年に集まる': [90],
+  '1人だけ': [1],
+  '2つの学年だけ': [60, 3],
+  学年が多い: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
+}).map(([name, sizes]) => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const columns = sizes.map((size) =>
+    Array.from({ length: size }, () => ({
+      value: Math.round(3 * Math.exp(random() * 6)),
+      letters: 4 + Math.floor(random() * 20),
+    })).toSorted((a, b) => b.value - a.value),
+  );
+  return { name, columns };
+});
+
+for (const { name, columns } of crowds)
+  for (const [shape, sky] of [['wide', skies.wide] as const, ['narrow', skies.narrow(columns.length)] as const])
+    test(`浮かべた顔と名前は、重ならず、自分の列からはみ出さない (${name}、${shape})`, () => {
+      const { columns: placed, ticks } = float(columns, sky);
+      expect(placed.map(({ spots }) => spots.length)).toEqual(columns.map(({ length }) => length));
+      // 1つの学年は、横に送らなくても全体が画面に入る。
+      if (shape === 'narrow') for (const { width } of placed) expect((width / 100) * sky.width).toBeLessThan(312);
+      const shapes = placed.flatMap(({ left, width, spots }) =>
+        spots.map(([x, y, size, caption]) => ({
+          x: (x / 100) * sky.width,
+          y: (y / 100) * sky.height,
+          radius: ((size / 100) * sky.width) / 2,
+          half: ((caption / 100) * sky.width) / 2,
+          from: (left / 100) * sky.width,
+          to: ((left + width) / 100) * sky.width,
+        })),
+      );
+      // 割合を小数第2位に丸めるので、その分のずれは許す。
+      const slack = 0.5;
+      for (const { x, y, radius, half, from, to } of shapes) {
+        const reach = Math.max(radius, half);
+        expect(x - reach).toBeGreaterThan(from - slack);
+        expect(x + reach).toBeLessThan(to + slack);
+        expect(y - radius).toBeGreaterThan(sky.top - slack);
+        expect(y + radius + (half && 14)).toBeLessThan(sky.height - sky.bottom + slack);
+      }
+      const overlapping = shapes.flatMap((a, index) =>
+        shapes.slice(index + 1).filter((b) => {
+          const covers = (circle: typeof a, named: typeof a) =>
+            named.half > 0 &&
+            Math.hypot(
+              Math.max(0, Math.abs(circle.x - named.x) - named.half),
+              Math.max(0, named.y + named.radius - circle.y, circle.y - named.y - named.radius - 14),
+            ) <
+              circle.radius - slack;
+          return Math.hypot(a.x - b.x, a.y - b.y) < a.radius + b.radius - slack || covers(a, b) || covers(b, a);
+        }),
+      );
+      expect(overlapping.length).toBe(0);
+      // 高いほど多い。
+      expect(ticks.map(({ at }) => at)).toEqual(ticks.map(({ at }) => at).toSorted((a, b) => b - a));
+      const middle = (from: number, to: number) => {
+        const spots = columns.flatMap((column, index) =>
+          column.flatMap(({ value }, at) => (value >= from && value < to ? [placed[index]?.spots[at]?.[1] ?? 0] : [])),
+        );
+        return spots.reduce((sum, y) => sum + y, 0) / spots.length;
+      };
+      if (shapes.length > 50) expect(middle(300, Infinity)).toBeLessThan(middle(0, 30) - 25);
+    });

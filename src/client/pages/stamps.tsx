@@ -3,7 +3,7 @@ import { filterParams } from '@/shared/queries';
 import type { Ranking } from '@/shared/types';
 import { useApp, useHref, useTitle } from '../lib/app-context';
 import { navigate } from '../lib/navigation';
-import { stampPath, targetPath } from '../lib/paths';
+import { stampPath, targetName, targetPath } from '../lib/paths';
 import { useQuery } from '../lib/query';
 import { useFlip } from '../lib/use-flip';
 import { usePage, useSearchState } from '../lib/use-search-state';
@@ -12,6 +12,7 @@ import { Stamp } from '../ui/image';
 import { Load } from '../ui/load';
 import { Pager } from '../ui/pager';
 import { SearchBox } from '../ui/search';
+import { StampTrend } from '../ui/trend';
 import { type Option, Segmented } from '../ui/tabs';
 
 type View = 'used' | 'new';
@@ -30,9 +31,9 @@ const Wall = ({ ranking }: { ranking: Ranking }) => {
           target.type === 'stamp' &&
           target.ref && (
             <li key={target.id} data-key={target.id}>
-              <a href={href(stampPath(target.ref.name))} title={target.ref.name}>
+              <a href={href(stampPath(target.ref.name))} title={targetName(target)}>
                 <Stamp stamp={target.ref} size={56} />
-                <span class="text-clip">{target.ref.name}</span>
+                <span class="text-clip">{targetName(target)}</span>
                 <small>{formatCount(count)}</small>
               </a>
             </li>
@@ -94,7 +95,7 @@ const StampsPage = () => {
         />
         <SearchBox type="stamp" onSelect={(hit) => void navigate(href(targetPath(hit) ?? '/stamps'))} />
       </header>
-      {view === 'used' ? <Explorer kind="stamp" /> : <Newest />}
+      {view === 'used' ? <Explorer kind="stamp" figure={<StampTrend />} /> : <Newest />}
     </>
   );
 };

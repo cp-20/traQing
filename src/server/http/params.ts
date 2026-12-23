@@ -111,11 +111,10 @@ const fields: { [N in QueryName]: Fields<Params<N>> } = {
   map: {
     ...filter,
     under: name,
-    kind: oneOf(
-      ...(['poster', 'channel', 'giver', 'receiver', 'stampChannel', 'stamp'] as const),
-      ...(['groups', 'taggedUsers', 'subscribers'] as const),
-    ),
+    kind: oneOf('channel', 'stampChannel', 'subscribers'),
   },
+  crowd: { ...filter, under: name, kind: oneOf('poster', 'giver', 'receiver', 'groups', 'taggedUsers') },
+  trend: filter,
   posts: { ...filter, ...people, ...page, channel: name, stamp: name },
   user: { name: text },
   channel: { name: text },

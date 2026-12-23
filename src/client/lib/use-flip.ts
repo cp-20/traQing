@@ -33,7 +33,11 @@ export const useFlip = <T extends HTMLElement>(data: unknown) => {
     }
     const before = places.current;
     places.current = next;
-    if (!before || isStill()) return;
+    // 読み込み中の枠から替わったときは、動かす元がない。
+    if (!before?.size || isStill()) return;
+    // ほとんどが入れ替わるとき (次のページなど) に浮かび上がらせると、全体が一度消えたように見える。
+    const kept = items.filter((item) => before.has(keyOf(item))).length;
+    const arriving = kept * 2 > items.length;
 
     for (const item of items) {
       const key = keyOf(item);
@@ -52,7 +56,7 @@ export const useFlip = <T extends HTMLElement>(data: unknown) => {
       // 画面の外のものまで動かすと、量が多いときに重くなる。
       if (base.top + to.top > innerHeight && (!start || base.top + start.top > innerHeight)) continue;
       if (!start) {
-        item.animate([{ opacity: 0 }, {}], { duration: 200, easing: easeOut });
+        if (arriving) item.animate([{ opacity: 0 }, {}], { duration: 200, easing: easeOut });
         continue;
       }
       if (start.left === to.left && start.top === to.top && start.width === to.width) continue;

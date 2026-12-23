@@ -335,7 +335,7 @@ const Highlights = ({ user, year, data }: { user: string; year: number; data: Re
           posts.rows.length === 0 ? (
             <Empty />
           ) : (
-            <PostList posts={{ ...posts, rows: open ? posts.rows : posts.rows.slice(0, shownPosts) }} stamp={stamp} />
+            <PostList posts={{ ...posts, rows: open ? posts.rows : posts.rows.slice(0, shownPosts) }} />
           )
         }
       </Load>
