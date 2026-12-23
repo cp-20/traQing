@@ -1,29 +1,55 @@
 # traQing
 
-![](./apps/client/public/og.png)
+![traQing](./public/og.png)
 
-## 使いかた
+[traQ](https://github.com/traPtitech/traQ) の投稿とスタンプを集計するダッシュボード。1つのコンテナが、画面・API・traQからの取り込みをすべて受け持つ。
 
-- `client.Dockerfile` と `server.Dockerfile` があるのでそれぞれビルドする
-  - `docker-compose.yaml` を使っても良い
-- 起動するときにサーバー側に次の環境変数を指定する
-  - `TRAQ_AUTH_CLIENT_ID` traQ の認証に使う OAuth Client の ClientID
-    - 読み取り / 書きこみ の権限が必要で、リダイレクト先は `/api/auth/callback` のフルパス (ドメイン名とかも含めたパス) にする
-  - `TRAQ_TOKEN` 適当な Bot の Access Token
-    - バックグラウンドでのメッセージの取得に使う
-  - `DATABASE_URL` データベースに接続するためのURL
-    - PostgreSQL です
+## 手元で動かす
 
-## 個人recap
+[Bun](https://bun.sh/) 1.5.0とDockerを使う。
 
-[集計の定義、表示時間の比較と再現手順](./docs/recap.md)
+```sh
+cp .env.example .env     # traQのOAuthクライアントとBotのトークンを書き込む
+docker compose up -d db  # PostgreSQL
+bun install
+bun dev                  # http://localhost:8080
+```
 
-## フロントエンドの性能
+起動すると、データベースの移行とtraQからの取り込みが始まる。すべての投稿を取り込むには、一度だけ `bun src/server/main.ts sync --all` を実行する。
 
-[画面別の初期表示時間、JSのサイズ、API件数とCLSの計測手順](./docs/frontend-performance.md)
+## テスト
 
-## APIドキュメント
+| コマンド           | 確かめること                                                 | 必要なもの                    |
+| ------------------ | ------------------------------------------------------------ | ----------------------------- |
+| `bun run verify`   | 整形・Lint・型・ユニットテスト                               | なし                          |
+| `bun run test:db`  | 移行、取り込み、すべての集計を生データの数え直しと比べた結果 | `TEST_DATABASE_URL`           |
+| `bun run test:e2e` | 全画面の表示と操作、障害時の動作、性能の予算                 | `TEST_DATABASE_URL`、Chromium |
 
-TODO: 後で整備する
+`TEST_DATABASE_URL` には、データベースを作れる権限のある接続先を指定する。テストは専用のデータベースを作り、traQの代わりに [偽のtraQ](./tests/support/serve.ts) を使う。
 
-`apps/server/src/index.ts` に本質的な実装はまとまっているので、そこを見るとわかります。
+```sh
+bunx playwright install --only-shell chromium
+export TEST_DATABASE_URL=postgres://user:password@localhost:5555/postgres
+bun run test:db && bun run test:e2e
+```
+
+ビルドした実行ファイルを試すときは、`bun run build` のあとに `E2E_APP=./dist/traqing bun run test:e2e` とする。
+
+## 外部から使うAPI
+
+`Authorization: Bearer <traQのトークン>` を付けて呼び出す。引数は画面の「プレイグラウンド」で組み立てられる。
+
+| パス                | 返すもの                                       |
+| ------------------- | ---------------------------------------------- |
+| `GET /api/messages` | 投稿の件数や文字数を、指定した軸でまとめたもの |
+| `GET /api/stamps`   | スタンプの件数を、指定した軸でまとめたもの     |
+
+受け取る引数は [params.ts](./src/server/http/params.ts) の `rawFields` にある。
+
+## ドキュメント
+
+- [設計](./docs/architecture.md): 処理の流れ、データの持ち方、テストの考え方
+- [集計の定義](./docs/statistics.md): 期間・Bot・件数の数え方
+- [性能](./docs/performance.md): 計測した結果と、速さを保つ仕組み
+- [デプロイ](./docs/deployment.md): 環境変数、リリース、1.xからの移行
+- [画面のデザイン](./DESIGN.md)
