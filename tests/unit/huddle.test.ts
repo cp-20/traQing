@@ -22,7 +22,8 @@ test('人が多いほど大きく、隙間の少ない輪になる', () => {
   for (const [index, size] of sizes.entries()) expect((index + 1) / size ** 2).toBeGreaterThan(0.45);
   // 先に渡した人ほど中心に近い。
   const { spots } = huddle(19);
-  const distances = spots.map(([x, y]) => Math.hypot(x, y));
+  // 三角関数の最後の桁はCPUによって違うので、同じ輪の中の誤差は丸める。
+  const distances = spots.map(([x, y]) => Number(Math.hypot(x, y).toFixed(6)));
   expect(distances[0]).toBe(0);
   expect(distances).toEqual(distances.toSorted((a, b) => a - b));
 });
