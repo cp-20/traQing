@@ -40,7 +40,7 @@ export const yearActivity = async (userId: string, year: number) => {
 export type YearTotals = Record<'posts' | 'chars' | 'given' | 'received', Counts>;
 
 // スタンプごとの、1人あたりの平均件数。
-// count(DISTINCT) は1年分 (約250万件) を並べ替えるので、先に人ごとに数えて、メモリーの中だけで済ませる。
+// count(DISTINCT) は1年分を並べ替えるので、先に人ごとに数えて、メモリーの中だけで済ませる。
 const meansBy = (person: Fragment, year: number) =>
   sql.begin(async (tx) => {
     const { from, to } = yearSpan(year);

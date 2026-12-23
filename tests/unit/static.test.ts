@@ -126,3 +126,11 @@ test('図の縦横比と、地図の見出しと余白を、サーバーの配�
   expect(css).toContain(`inset: ${label}px ${padding}px ${padding}px;`);
   expect(css).toContain(`@container (width < ${minWidth}px) or (height < ${minHeight}px) {`);
 });
+
+test('公開するファイルに、実際のデータの規模を書かない', async () => {
+  // 部内の活動の量が外から分かってしまう。計測の条件は「全期間」のように、件数を書かずに説明する。
+  const patterns = ['*.md', 'docs/**/*.md', 'src/**/*.{ts,tsx,css}', 'tests/{db,e2e,support}/*.ts'];
+  const files = (await Promise.all(patterns.map(read))).flat();
+  expect(files.length).toBeGreaterThan(100);
+  expect(find(files, /\d ?[万億] ?(?:件|人|投稿|個)/)).toEqual([]);
+});
