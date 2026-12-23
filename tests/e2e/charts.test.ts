@@ -70,7 +70,7 @@ test('ユーザーは、学年ごとの列に件数の高さで浮かべ、学�
   expect(await page.locator('.sky-column > strong').allTextContents()).toEqual(['@24B', '@23B', 'その他', 'Bot']);
   // 表示名は自由に変えられるので、IDを添えて誰なのかを分かるようにする。
   const names = await page.locator('.sky-face > b').allTextContents();
-  expect(names.length).toBeGreaterThan(5);
+  expect(names).toHaveLength(14);
   expect(names.filter((name) => !/^@[\w-]+$/.test(name))).toEqual([]);
   // 顔と名前は、ほかの顔に隠れない。
   const hidden = await faces.evaluateAll((items) => {
@@ -101,6 +101,7 @@ test('ユーザーは、学年ごとの列に件数の高さで浮かべ、学�
   await expect(page).toHaveURL((url) => url.searchParams.get('in') === '@23B');
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
   await expect(faces).toHaveCount(5);
+  await expect(page.locator('.sky-column > strong')).toHaveCount(0);
   await expect(page.locator('.rows .row')).toHaveCount(5);
   // 学年そのものの画面へも行ける。
   await expect(page.locator('.crumbs [aria-current]')).toHaveAttribute('href', /^\/groups\/23B/);
@@ -109,88 +110,232 @@ test('ユーザーは、学年ごとの列に件数の高さで浮かべ、学�
   await expect(page).toHaveURL(href ?? '');
 });
 
-test('スタンプは日ごとに積み上げ、指すとほかの日の同じスタンプも浮かび、日付を押すと期間を絞る', async ({ page }) => {
+test('スタンプは日ごとに積もらせ、使われた数を大きさで表し、押すとその日のそのスタンプを開く', async ({ page }) => {
   await open(page, '/stamps');
-  const towers = page.locator('.trend li');
-  await expect(towers).toHaveCount(30);
-  // 下の端と段の幅が揃い、絵は切り抜かず、段からはみ出さない。
-  const { bottoms, outside } = await page.locator('.trend').evaluate((trend) => {
-    const cells = [...trend.querySelectorAll('.tower > a')];
+  const days = page.locator('.trend-dates > button');
+  await expect(days).toHaveCount(30);
+  const stamps = page.locator('.pile > a');
+  const { blocks, ground } = await page.locator('.pile').evaluate((pile) => {
+    const rect = (element: Element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return { left, right, top, bottom };
+    };
     return {
-      bottoms: new Set(
-        [...trend.querySelectorAll('.tower')].map((tower) => Math.round(tower.getBoundingClientRect().bottom)),
-      ).size,
-      outside: cells.filter((cell) => {
-        const [frame, image] = [cell, cell.querySelector('img') ?? cell].map((item) => item.getBoundingClientRect());
-        return !frame || !image || image.top < frame.top || image.bottom > frame.bottom || image.width < 20;
-      }).length,
+      ground: rect(pile),
+      blocks: [...pile.querySelectorAll('a')].map((item) => ({
+        ...rect(item),
+        image: rect(item.querySelector('img') ?? item),
+        count: Number(/([\d,]+)件$/.exec(item.getAttribute('aria-label') ?? '')?.[1]?.replaceAll(',', '')),
+      })),
     };
   });
-  expect([bottoms, outside]).toEqual([1, 0]);
-  const first = page.locator('.tower > a').first();
+  expect(blocks.length).toBeGreaterThan(10);
+  const outside = (inner: typeof ground, outer: typeof ground) =>
+    inner.left < outer.left - 1 ||
+    inner.right > outer.right + 1 ||
+    inner.top < outer.top - 1 ||
+    inner.bottom > outer.bottom + 1;
+  expect(blocks.filter((block) => outside(block, ground) || outside(block.image, block))).toEqual([]);
+  const overlapping = blocks.filter((a, index) =>
+    blocks
+      .slice(index + 1)
+      .some(
+        (b) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1,
+      ),
+  );
+  expect(overlapping).toEqual([]);
+  const sides = blocks.toSorted((a, b) => b.count - a.count).map(({ left, right }) => Math.round(right - left));
+  expect(sides).toEqual(sides.toSorted((a, b) => b - a));
+  expect(sides[0]).toBeGreaterThan((sides.at(-1) ?? Infinity) * 1.3);
+
+  const first = stamps.first();
   const label = (await first.getAttribute('aria-label')) ?? '';
   await first.hover();
   await expect(page.locator('.trend .tip')).toContainText(/^:[\w-]+:\d/);
-  expect(label.split(' ')[0]).toBe(await page.locator('.trend .tip > span').first().textContent());
-  const linked = await page
-    .locator('.tower > [data-linked]')
-    .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')?.split(' ')[0]));
-  expect(new Set(linked)).toEqual(new Set(linked.length > 0 ? [label.split(' ')[0]] : []));
+  expect(label.split(' ')[1]).toBe(await page.locator('.trend .tip > span').first().textContent());
+  // 図で見つけた日の使われ方を、そのまま見られる。
+  await first.click();
+  await expect(page).toHaveURL(({ pathname, searchParams }) => {
+    const [, month, date] = (searchParams.get('period') ?? '').split('-').map(Number);
+    return pathname.startsWith('/stamps/') && `${month}/${date}` === label.split(' ')[0];
+  });
+  await page.goBack();
+  await expect(days).toHaveCount(30);
 
-  const day = page.locator('.tower-label').nth(20);
+  const day = days.nth(20);
   const date = await day.textContent();
   await day.click();
   await expect(page).toHaveURL((url) => /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('period') ?? ''));
   const [, month, date2] = (new URL(page.url()).searchParams.get('period') ?? '').split('-').map(Number);
   expect(`${month}/${date2}`).toBe(date);
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
-  await expect(page.locator('button.tower-label')).toHaveCount(0);
+  await expect(days).toHaveCount(0);
 
   await expect(page.locator('.rows .row-people .avatar').first()).toBeVisible();
   await page.getByRole('radio', { name: '新しい' }).check();
   await expect(page).toHaveURL(/by=new/);
-  await expect(page.locator('.stamp-wall a')).toHaveCount(14);
 });
 
-test('グループは人数に合わせた大きさの輪に並べ、顔を指すとほかの輪の同じ人も浮かび上がる', async ({ page }) => {
-  await open(page, '/groups?sort=size');
-  const groups = page.locator('.huddles > li');
-  expect(await groups.count()).toBeGreaterThan(3);
-  const sizes = await groups.evaluateAll((items) =>
-    items.map((item) => {
-      const circle = item.querySelector('.huddle')?.getBoundingClientRect() ?? new DOMRect();
-      const faces = [...item.querySelectorAll('.huddle > span')].map((face) => face.getBoundingClientRect());
+test('新しいスタンプは、作った人が風船のように持ち、よく使われているものほど高く上がる', async ({ page }) => {
+  await open(page, '/stamps?by=new');
+  const balloons = page.locator('.balloon');
+  await expect(balloons).toHaveCount(6);
+  await expect(page.locator('.balloon-holder')).toHaveCount(4);
+  await expect(page.locator('.figure-header strong')).toContainText('6個');
+  const { places, strings } = await page.locator('.balloons').evaluate((figure) => {
+    const places = [...figure.querySelectorAll('.balloon')].map((item) => {
+      const { left, width, top, bottom } = item.getBoundingClientRect();
       return {
-        width: Math.round(circle.width),
-        // 顔は輪の外へ出ない。
-        inside: faces.every(
-          (face) =>
-            Math.hypot(
-              face.left + face.width / 2 - circle.left - circle.width / 2,
-              face.top + face.height / 2 - circle.top - circle.height / 2,
-            ) +
-              face.width / 2 <
-            circle.width / 2,
-        ),
+        x: left + width / 2,
+        top,
+        bottom,
+        count: Number(/([\d,]+)件/.exec(item.getAttribute('aria-label') ?? '')?.[1]),
+      };
+    });
+    // 紐の両端が、画面のどこにあるか。
+    const strings = [...figure.querySelectorAll<SVGPathElement>('.balloon-strings[data-shape="wide"] > path')].map(
+      (path) => {
+        const matrix = path.getScreenCTM();
+        const at = (length: number) => path.getPointAtLength(length).matrixTransform(matrix ?? undefined);
+        const [from, to] = [at(0), at(path.getTotalLength())];
+        return { from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y } };
+      },
+    );
+    return { places, strings };
+  });
+  const order = places.toSorted((a, b) => b.count - a.count).map(({ bottom }) => Math.round(bottom));
+  expect(order[0]).toBeLessThan((order.at(-1) ?? 0) - 100);
+  const holders = await page.locator('.balloon-holder > .avatar').evaluateAll((faces) =>
+    faces.map((face) => {
+      const { left, width, top } = face.getBoundingClientRect();
+      return { x: left + width / 2, top };
+    }),
+  );
+  // 紐は、持っている人の顔の上から、それぞれのスタンプの下まで届く。
+  strings.forEach(({ from, to }, index) => {
+    const place = places[index];
+    expect(Math.abs(to.x - (place?.x ?? 0))).toBeLessThan(2);
+    expect(Math.abs(to.y - (place?.bottom ?? 0))).toBeLessThan(2);
+    expect(Math.min(...holders.map(({ x, top }) => Math.hypot(from.x - x, from.y - top)))).toBeLessThan(6);
+  });
+  await balloons.first().hover();
+  await expect(page.locator('.balloons .tip')).toContainText(/^:[\w-]+:[\d,]+@\w+が作成$/);
+
+  // 作られたスタンプがない期間では、そのことだけを伝える。
+  await open(page, '/stamps?by=new&period=2026-01-01&bots=0');
+  await expect(page.locator('.panel')).toHaveCount(1);
+  await expect(page.locator('.balloon, .stamp-wall')).toHaveCount(0);
+});
+
+test('図の中のものを指しても、離れたところの見た目は変わらない', async ({ page }) => {
+  // 周りを暗くすると、動かすたびに画面全体がちらつく。
+  for (const [path, item, away] of [
+    ['/stamps', '.pile > a', '.trend-dates > :nth-child(20)'],
+    ['/groups?sort=size', '.desk[data-key="graphics"] .seat', '.desk:last-of-type .desk-top'],
+    ['/stamps?by=new', '.balloon', '.balloon-holder'],
+    ['/users?period=all', '.sky-face', '.sky-column > strong'],
+  ] as const) {
+    await open(page, path);
+    const [items, far] = [page.locator(item), page.locator(away).last()];
+    const look = () => far.screenshot({ animations: 'disabled' });
+    await far.scrollIntoViewIfNeeded();
+    const before = await look();
+    // 同じスタンプや同じ人が、ほかにもあるときとないときの両方を含む。
+    for (let index = 0; index < Math.min(3, await items.count()); index++) {
+      await items.nth(index).hover();
+      await expect(page.locator('main .tip')).toBeVisible();
+      expect((await look()).equals(before)).toBe(true);
+    }
+  }
+});
+
+test('グループは円卓で表し、同じ会場のものを隣り合わせ、顔を指すと同じ人の席を線でつなぐ', async ({ page }) => {
+  await open(page, '/groups');
+  const desks = page.locator('.desk');
+  await expect(desks).toHaveCount(47);
+  const found = await desks.evaluateAll((items) =>
+    items.map((item) => {
+      const { left, top, width } = item.getBoundingClientRect();
+      const [x, y] = [left + width / 2, top + width / 2];
+      const table = item.querySelector('.desk-top')?.getBoundingClientRect() ?? new DOMRect();
+      const corners = (box: DOMRect) =>
+        [box.left, box.right].flatMap((across) =>
+          [box.top, box.bottom].map((down) => Math.hypot(across - x, down - y)),
+        );
+      return {
+        name: (item as HTMLElement).dataset.key ?? '',
+        hall: 'hall' in (item as HTMLElement).dataset,
+        x,
+        y,
+        radius: width / 2,
+        // 名前は、卓の外へはみ出さない。
+        text:
+          Math.max(
+            ...[...item.querySelectorAll('strong')].flatMap((line) => {
+              const range = document.createRange();
+              range.selectNodeContents(line);
+              return corners(range.getBoundingClientRect());
+            }),
+          ) -
+          table.width / 2,
+        // 席は、卓と重ならず、円卓の枠からもはみ出さない。
+        seats: [...item.querySelectorAll('.seat')].map((seat) => {
+          const box = seat.getBoundingClientRect();
+          return Math.hypot(box.left + box.width / 2 - x, box.top + box.width / 2 - y);
+        }),
+        table: table.width / 2,
+        label: [...item.querySelectorAll('strong')].map(({ textContent }) => textContent).join(''),
       };
     }),
   );
-  expect(sizes.filter(({ inside }) => !inside)).toEqual([]);
-  const widths = sizes.map(({ width }) => width);
-  expect(widths).toEqual(widths.toSorted((a, b) => b - a));
-  expect(widths[0]).toBeGreaterThan(widths.at(-1) ?? Infinity);
-  // traQと同じく、グループの名前は@から始める。
-  const names = await groups.locator('strong').allTextContents();
-  expect(names.filter((name) => !name.startsWith('@'))).toEqual([]);
+  for (const { name, radius, text, seats, table, label } of found) {
+    expect(label).toBe(`@${name}`);
+    expect([name, text < 3]).toEqual([name, true]);
+    for (const seat of seats) {
+      expect(seat - 14).toBeGreaterThan(table);
+      expect(seat + 14).toBeLessThan(radius + 1);
+    }
+  }
+  const apart = (a: (typeof found)[number], b: (typeof found)[number]) =>
+    Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
+  expect(found.flatMap((a, index) => found.slice(index + 1).filter((b) => apart(a, b) < 3))).toEqual([]);
+  // 班の円卓は、参加者のグループの隣に集まる。
+  const [host, ...teams] = ['camp_participants', 'camp_team_red', 'camp_team_blue'].map((name) =>
+    found.find((desk) => desk.name === name),
+  );
+  for (const team of teams) expect(host && team && host.hall && team.hall && apart(host, team) < 20).toBe(true);
 
-  const repeated = await page.locator('.huddle > [data-of]').evaluateAll((faces) => {
-    const ids = faces.map((face) => face.getAttribute('data-of'));
-    return ids.find((id, index) => ids.indexOf(id) !== index);
+  const same = page.locator('.seat[data-of]', { has: page.locator('.avatar') });
+  const repeated = await same.evaluateAll((seats) => {
+    const ids = seats.map((seat) => seat.getAttribute('data-of') ?? '');
+    return (
+      ids.find((id) => ids.filter((other) => other === id).length === 4) ??
+      ids.find((id, index) => ids.indexOf(id) !== index)
+    );
   });
-  const same = page.locator(`.huddle > [data-of="${repeated}"]`);
-  await same.first().hover();
-  await expect(page.locator('.huddles [data-linked]')).toHaveCount(await same.count());
-  await expect(page.locator('.huddles .tip')).toContainText(new RegExp(`@[\\w-]+.*${await same.count()}つに参加`));
+  const linked = page.locator(`.seat[data-of="${repeated}"]`);
+  const times = await linked.count();
+  await linked.first().hover();
+  await expect(page.locator('.seat[data-linked]')).toHaveCount(times);
+  await expect(page.locator('.desks .tip')).toContainText(new RegExp(`@[\\w-]+.*${times}つに参加`));
+  // 指している席から、ほかの席の縁まで、線が届く。
+  const ends = await page.locator('.desk-threads > path').evaluateAll((paths) =>
+    (paths as SVGPathElement[]).map((path) => {
+      const seats = [...document.querySelectorAll('.seat[data-linked]')].map((seat) => {
+        const { left, top, width } = seat.getBoundingClientRect();
+        return { x: left + width / 2, y: top + width / 2 };
+      });
+      return [0, path.getTotalLength()].map((length) => {
+        const { x, y } = path.getPointAtLength(length).matrixTransform(path.getScreenCTM() ?? undefined);
+        return Math.round(Math.min(...seats.map((seat) => Math.hypot(seat.x - x, seat.y - y))));
+      });
+    }),
+  );
+  expect(ends).toEqual(Array.from({ length: times - 1 }, () => [17, 17]));
+  await page.mouse.move(0, 0);
+  await expect(page.locator('.desk-threads')).toHaveCount(0);
 });
 
 test('図の隙間を通っても、指しているものの印と値が消えない', async ({ page }) => {

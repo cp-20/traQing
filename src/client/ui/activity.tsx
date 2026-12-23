@@ -5,6 +5,7 @@ import type { ActivityView, Compared, Lifetime } from '@/shared/types';
 import { useApp } from '../lib/app-context';
 import { axisWidth } from '../lib/chart';
 import type { Query } from '../lib/query';
+import { type SeriesKey, type SeriesName, seriesNames } from '../lib/series';
 import { useFlip } from '../lib/use-flip';
 import { RollingCount } from './count';
 import { Heatmap } from './heatmap';
@@ -15,18 +16,7 @@ import { Panel } from './panel';
 import { ChangeRow, Standing } from './ranking';
 import { TimeChart } from './time-chart';
 
-type Name = { label: string; short?: string; icon: IconName };
-
-export type SeriesKey = ActivityView['series'][number]['key'];
-
-export const seriesNames: Record<SeriesKey, Name> = {
-  posts: { label: '投稿', icon: 'message' },
-  stamps: { label: 'スタンプ', icon: 'smile' },
-  given: { label: 'つけたスタンプ', short: 'つけた', icon: 'given' },
-  received: { label: 'もらったスタンプ', short: 'もらった', icon: 'received' },
-};
-
-export const MetricLabel = ({ label, short, icon }: Name) => (
+export const MetricLabel = ({ label, short, icon }: SeriesName) => (
   <span class="metric-label">
     <Icon name={icon} size={16} />
     <Label text={label} short={short} />

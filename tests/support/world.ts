@@ -163,12 +163,24 @@ export const createWorld = ({
       ),
     };
   });
+  // 終わりの6つは、この30日の間に作られたもの。同じ人が同じ日に2つ作ったものを含む。
+  const recent = [
+    { creator: 1, days: 25 },
+    { creator: 1, days: 25 },
+    { creator: 2, days: 12 },
+    { creator: 3, days: 5 },
+    { creator: 3, days: 5 },
+    { creator: 0, days: 2 },
+  ];
+  const births = stampNames.map(
+    (_, index) => recent[index - stampNames.length + recent.length] ?? { creator: index % 5, days: 800 - index },
+  );
   const stamps = stampNames.map((name, index): StampWithThumbnail => ({
     id: idOf('stamp', index),
     name,
-    creatorId: idOf('user', index % 5),
-    createdAt: time(now - (800 - index) * DAY),
-    updatedAt: time(now - (800 - index) * DAY),
+    creatorId: idOf('user', births[index]?.creator ?? 0),
+    createdAt: time(now - (births[index]?.days ?? 0) * DAY - index),
+    updatedAt: time(now - (births[index]?.days ?? 0) * DAY - index),
     fileId: idOf('file', 200 + index),
     isUnicode: false,
     hasThumbnail: true,
@@ -196,6 +208,10 @@ export const createWorld = ({
     // 学年のグループ。1人は1つにだけ入り、Botと、どの学年にも入っていない人がいる。
     group(2, '23B', [0, 5, 6, 7, 8], now - 300 * DAY, 'grade'),
     group(43, '24B', [1, 2, 3, 4], now - 200 * DAY, 'grade'),
+    // 班と、その全員が入っている参加者のグループ。
+    group(44, 'camp_participants', [0, 1, 2, 3, 4, 5, 6, 7], now - 96 * DAY),
+    group(45, 'camp_team_red', [1, 2, 3], now - 95 * DAY),
+    group(46, 'camp_team_blue', [5, 6], now - 95 * DAY),
     // 行事のたびに作るため、1人がたくさんのグループに入っていることがある。
     ...Array.from({ length: 40 }, (_, index) =>
       group(3 + index, `hackathon_チーム${index + 1}`, [0], now - (90 - index) * DAY),

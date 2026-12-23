@@ -2,10 +2,12 @@ import type { TargetedKeyboardEvent, TargetedMouseEvent, TargetedPointerEvent } 
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { formatCompact, formatCount } from '@/shared/format';
 import { type Bucket, bucketStarts, type Period, periodFromDays } from '@/shared/period';
-import { civil, dayFrom, dayOf } from '@/shared/time';
+import { civil, DAY, dayFrom, dayOf, HOUR } from '@/shared/time';
 import { useApp } from '../lib/app-context';
-import { bucketLabel, movingAverage, niceTicks, timeTicks } from '../lib/chart';
+import { type Frame, gapBetween, placeIn } from '../lib/camera';
+import { bucketLabel, niceTicks, smooth, timeTicks } from '../lib/chart';
 import { easeOut, isStill } from '../lib/motion';
+import { TimeLines } from './time-lines';
 
 type Props = {
   start: number;
@@ -18,69 +20,24 @@ type Props = {
   axis: number;
 };
 
-// これより多いと1本が細くなりすぎるので、線で描く。
-const maxBars = 62;
+const lengths: Record<Bucket, number> = { hour: HOUR, day: DAY, month: 30 * DAY };
 
-const linePath = (values: (number | null)[], max: number, from = 0, to = values.length - 1) => {
-  let path = '';
-  let drawing = false;
-  for (let index = from; index <= to; index++) {
-    const value = values[index];
-    if (value === null || value === undefined) {
-      drawing = false;
-      continue;
-    }
-    path += `${drawing ? 'L' : 'M'}${index + 0.5} ${(100 - (value / max) * 100).toFixed(2)}`;
-    drawing = true;
+// 縦と横の目盛りも、線と一緒に、前の範囲で見えていた場所から動かす。
+const slideFrom = (root: HTMLElement, before: Frame, now: Frame) => {
+  const near = (value: number) => Math.max(-0.05, Math.min(1.05, value));
+  const [scaleX, scaleY, x, y] = placeIn(now, {
+    ...before,
+    start: before.start + gapBetween(before, now),
+    end: before.end + gapBetween(before, now),
+  });
+  const { width, height } = root.getBoundingClientRect();
+  for (const item of root.parentElement?.querySelectorAll<HTMLElement>('[data-tick]') ?? []) {
+    const [axis, at] = [item.dataset.tick, Number(item.dataset.place)];
+    const from = axis === 'x' ? near(at * scaleX + x) : near((1 - at) * scaleY + y);
+    const offset = axis === 'x' ? `${(from - at) * width}px 0` : `0 ${(from - 1 + at) * height}px`;
+    item.animate([{ translate: offset, opacity: 0 }, { translate: '0 0' }], { duration: 500, easing: easeOut });
   }
-  return path;
 };
-
-const Lines = ({
-  counts,
-  max,
-  partial,
-  bucket,
-}: { counts: number[]; max: number } & Pick<Props, 'partial' | 'bucket'>) => {
-  const last = partial ?? counts.length - 1;
-  const solid = partial === null ? last : last - 1;
-  const area = `${linePath(counts, max, 0, solid)}L${solid + 0.5} 100L0.5 100Z`;
-  return (
-    <svg viewBox={`0 0 ${counts.length} 100`} preserveAspectRatio="none" aria-hidden="true">
-      <path class="chart-area" d={area} />
-      {bucket === 'day' ? (
-        <>
-          <path class="chart-line chart-line-faint" d={linePath(counts, max, 0, solid)} />
-          <path class="chart-line" d={linePath(movingAverage(counts, partial), max)} />
-        </>
-      ) : (
-        <>
-          <path class="chart-line" d={linePath(counts, max, 0, solid)} />
-          {partial !== null && partial > 0 && (
-            <path class="chart-line chart-line-partial" d={linePath(counts, max, solid, last)} />
-          )}
-        </>
-      )}
-    </svg>
-  );
-};
-
-// 線は形ごと変わるので、左から描き出す。枠と中身を逆向きに同じだけ動かすと、中身は止まったまま、見える範囲だけが広がる。
-// どちらもtransformなので、毎コマ描き直さずに済む。
-const reveal = (frame: Element) => {
-  const slide = (element: Element | null, from: string) =>
-    element?.animate([{ transform: `translateX(${from})` }, { transform: 'none' }], { duration: 450, easing: easeOut });
-  slide(frame, '-100%');
-  slide(frame.firstElementChild, '100%');
-};
-
-const Bars = ({ counts, max, partial }: { counts: number[]; max: number } & Pick<Props, 'partial'>) => (
-  <div class="chart-bars" style={{ '--bars': counts.length }} aria-hidden="true">
-    {counts.map((count, index) => (
-      <i key={index} class={index === partial ? 'partial' : undefined} style={{ '--value': count / max }} />
-    ))}
-  </div>
-);
 
 // 幅を測らず割合だけで描くので、サーバーで描いた形が画面の幅によらずそのまま使える。
 export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: Props) => {
@@ -91,26 +48,21 @@ export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: 
   const max = ticks.at(-1) ?? 1;
   const known = partial === null ? counts.length : partial + 1;
   const peak = counts.indexOf(Math.max(...counts));
-  const lines = useRef<HTMLDivElement>(null);
-  // 値を読むために動かすたびに、図形まで描き直さない。
-  const shapes = useMemo(
-    () =>
-      counts.length <= maxBars ? (
-        <Bars counts={counts} max={max} partial={partial} />
-      ) : (
-        <div ref={lines} class="chart-lines">
-          <Lines counts={counts} max={max} partial={partial} bucket={bucket} />
-        </div>
-      ),
-    [counts, max, partial, bucket],
+  const plot = useRef<HTMLDivElement>(null);
+  const frame = useMemo(() => ({ start, end, max, rate: 1 / lengths[bucket] }), [start, end, max, bucket]);
+  const average = useMemo(() => smooth(counts, partial, bucket), [counts, partial, bucket]);
+  // 値を読むために動かすたびに、線まで描き直さない。
+  const lines = useMemo(
+    () => <TimeLines frame={frame} bucket={bucket} counts={counts} partial={partial} />,
+    [frame, bucket, counts, partial],
   );
   // 最初の画面では動かさない。
-  const drawn = useRef(shapes);
+  const shown = useRef(frame);
   useLayoutEffect(() => {
-    if (drawn.current === shapes) return;
-    drawn.current = shapes;
-    if (lines.current && !isStill()) reveal(lines.current);
-  }, [shapes]);
+    const before = shown.current;
+    shown.current = frame;
+    if (before !== frame && plot.current && !isStill()) slideFrom(plot.current, before, frame);
+  }, [frame]);
   // 指で触れたときは、1回目で値を表示し、同じ場所の2回目で絞り込む。
   const canNarrow = useRef(true);
   const position = (index: number) => `${((index + 0.5) / counts.length) * 100}%`;
@@ -119,12 +71,13 @@ export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: 
     const { left, width } = event.currentTarget.getBoundingClientRect();
     return Math.max(0, Math.min(known - 1, Math.floor(((event.clientX - left) / width) * counts.length)));
   };
-  // 押した日や月に期間を絞り込む。
+  // 押した日や月に期間を絞り込む。1日か2日を見ているときは、これより狭くできない。
+  const narrows = bucket !== 'hour' || counts.length > 48;
   const narrow = (index: number) => {
-    if (bucket === 'hour') return;
+    if (!narrows) return;
     const day = dayOf(starts[index] ?? start);
     const { year, month } = civil(day);
-    const last = bucket === 'day' ? day : dayFrom(year, month + 1, 1) - 1;
+    const last = bucket === 'month' ? dayFrom(year, month + 1, 1) - 1 : day;
     setFilter({ ...filter, period: periodFromDays(day, last) as Period });
   };
   const onKeyDown = (event: TargetedKeyboardEvent<HTMLElement>) => {
@@ -144,12 +97,13 @@ export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: 
     <div class="chart" style={{ '--axis': axis }}>
       <div class="chart-y" aria-hidden="true">
         {ticks.map((tick) => (
-          <span key={tick} style={{ bottom: `${(tick / max) * 100}%` }}>
+          <span key={tick} data-tick="y" data-place={tick / max} style={{ bottom: `${(tick / max) * 100}%` }}>
             {formatCompact(tick)}
           </span>
         ))}
       </div>
       <div
+        ref={plot}
         class="chart-plot"
         role="slider"
         tabIndex={0}
@@ -158,7 +112,7 @@ export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: 
         aria-valuemax={known - 1}
         aria-valuenow={active ?? known - 1}
         aria-valuetext={describe(active ?? known - 1)}
-        data-clickable={bucket !== 'hour' || undefined}
+        data-clickable={narrows || undefined}
         onPointerDown={(event) => {
           canNarrow.current = event.pointerType === 'mouse' || active === indexAt(event);
           setActive(indexAt(event));
@@ -170,9 +124,9 @@ export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: 
         onClick={(event) => canNarrow.current && narrow(indexAt(event))}
       >
         {ticks.map((tick) => (
-          <hr key={tick} style={{ bottom: `${(tick / max) * 100}%` }} />
+          <hr key={tick} data-tick="y" data-place={tick / max} style={{ bottom: `${(tick / max) * 100}%` }} />
         ))}
-        {shapes}
+        {lines}
         {active !== undefined && (
           <div
             class="chart-cursor"
@@ -185,6 +139,11 @@ export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: 
                 {formatCount(counts[active] ?? 0)}
                 <small>件{active === partial && ' (途中)'}</small>
               </strong>
+              {average && active < average.values.length && (
+                <span>
+                  {average.label} {formatCount(Math.round(average.values[active] ?? 0))}
+                </span>
+              )}
             </div>
           </div>
         )}
@@ -194,6 +153,8 @@ export const TimeChart = ({ start, end, bucket, partial, counts, label, axis }: 
         {timeTicks(starts, bucket).map(({ index, label: text }, at, all) => (
           <span
             key={index}
+            data-tick="x"
+            data-place={((index + 0.5) / counts.length).toFixed(4)}
             data-minor={(all.length - at) % 2 === 0 || undefined}
             style={{ '--at': ((index + 0.5) / counts.length).toFixed(4) }}
           >

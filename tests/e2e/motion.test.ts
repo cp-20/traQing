@@ -28,7 +28,7 @@ const rehearse = async (page: Page, act: () => Promise<unknown>, undo: () => Pro
 test.describe('動きを付けるとき', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  test('期間を変えると、棒・数字・順位が前の状態から動き、最後は正しい位置で止まる', async ({ page }) => {
+  test('期間を変えると、線・数字・順位が前の状態から動き、最後は正しい位置で止まる', async ({ page }) => {
     await open(page, '/?period=2026-11&bots=0');
     await rehearse(
       page,
@@ -40,7 +40,7 @@ test.describe('動きを付けるとき', () => {
     await expect.poll(async () => (await animations(page)).some((name) => name === 'row')).toBe(true);
     await settled(page);
     const wrong = await page
-      .locator('.rows .row, .chart-bars i')
+      .locator('.rows .row, .chart-lines g')
       .evaluateAll((items) =>
         items.filter((item) => item.getAnimations().length > 0 || (item as HTMLElement).style.transform),
       );
@@ -63,6 +63,103 @@ test.describe('動きを付けるとき', () => {
       expect(digits).toBe(spoken);
       expect(shifted).toBe(0);
     }
+  });
+
+  // 線を描いている枠の動き。拡大と移動の、始めと終わりを返す。
+  const camera = (page: Page) =>
+    page.locator('.chart-lines g').evaluateAll((layers) =>
+      layers.map((layer) => {
+        const frames = (layer.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes() ?? [];
+        const [from, to] = [frames[0], frames.at(-1)].map((frame) => {
+          const { a, d, e, f } = new DOMMatrix(String(frame?.transform ?? 'none'));
+          return [a, d, e, f].map((value) => Math.round(value * 100) / 100);
+        });
+        return { ghost: 'ghost' in (layer as SVGGElement).dataset, from, to };
+      }),
+    );
+  const still = [1, 1, 0, 0];
+  const choose = async (page: Page, preset: string) => {
+    await page.locator('.period-button').click();
+    await page.locator('.period-panel').getByRole('button', { name: preset, exact: true }).click();
+  };
+
+  test('前の月へ移ると、推移の線は隣の月から流れてきて、前の線は残らない', async ({ page }) => {
+    await open(page, '/?period=2026-11&bots=0');
+    await rehearse(
+      page,
+      () => page.keyboard.press('['),
+      () => page.keyboard.press(']'),
+    );
+    await page.keyboard.press('[');
+    await expect.poll(async () => (await camera(page)).length, { intervals: [20] }).toBe(2);
+    const [next, ghost] = await camera(page);
+    // 前の月は左にあるので、左から入り、いまの線は右へ出ていく。
+    expect([next?.ghost, next?.to]).toEqual([false, still]);
+    expect(next?.from?.[2]).toBeLessThan(-900);
+    expect([ghost?.ghost, ghost?.from]).toEqual([true, still]);
+    expect(ghost?.to?.[2]).toBeGreaterThan(900);
+    await settled(page);
+    await expect(page.locator('.chart-lines g')).toHaveCount(1);
+  });
+
+  test('期間を広げると、いまの線が縮んで、そのまま続きになる', async ({ page }) => {
+    await open(page, '/');
+    await rehearse(
+      page,
+      () => choose(page, '90日間'),
+      () => page.goBack(),
+    );
+    await choose(page, '90日間');
+    await expect.poll(async () => (await camera(page))[0]?.from?.[0], { intervals: [20] }).toBeCloseTo(3, 1);
+    // 同じ線が2本重なって見えないよう、前の線は重ねない。
+    const layers = await camera(page);
+    expect(layers.map(({ ghost, to }) => [ghost, to])).toEqual([[false, still]]);
+    await settled(page);
+  });
+
+  test('続けて期間を変えても、線は見えている場所から動き直し、前の線がたまらない', async ({ page }) => {
+    await open(page, '/?period=2026-11&bots=0');
+    await rehearse(
+      page,
+      async () => {
+        await page.keyboard.press('[');
+        await expect(page).toHaveURL(/2026-10/);
+        await page.waitForLoadState('networkidle');
+        await page.keyboard.press('[');
+        await expect(page).toHaveURL(/2026-09/);
+      },
+      async () => {
+        await page.keyboard.press(']');
+        await expect(page).toHaveURL(/2026-10/);
+        await page.keyboard.press(']');
+      },
+    );
+    await page.keyboard.press('[');
+    await expect.poll(async () => (await camera(page)).length, { intervals: [20] }).toBe(2);
+    await page.waitForTimeout(60);
+    await page.keyboard.press('[');
+    await expect(page).toHaveURL(/2026-09/);
+    await expect.poll(async () => (await camera(page))[1]?.from?.[2] ?? 0, { intervals: [20] }).not.toBe(0);
+    const layers = await camera(page);
+    expect(layers.map(({ ghost }) => ghost)).toEqual([false, true]);
+    await settled(page);
+    await expect(page.locator('.chart-lines g')).toHaveCount(1);
+  });
+
+  test('数えるものを切り替えると、線の形がそのまま変わる', async ({ page }) => {
+    await open(page, '/?period=2026-11&bots=0');
+    const shapes = () =>
+      page
+        .locator('.chart-lines path')
+        .evaluateAll((paths) =>
+          paths.flatMap((path) =>
+            path.getAnimations().map(({ effect }) => 'd' in ((effect as KeyframeEffect).getKeyframes()[0] ?? {})),
+          ),
+        );
+    await page.getByRole('radio', { name: 'スタンプ' }).first().click();
+    await expect.poll(shapes, { intervals: [20] }).toEqual([true, true, true]);
+    await expect(page.locator('.chart-lines g')).toHaveCount(1);
+    await settled(page);
   });
 
   test('続けて並べ替えても、行は目で見えている場所から向きを変え、飛ばない', async ({ page }) => {

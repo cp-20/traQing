@@ -20,20 +20,20 @@ export const formatFilterCookie = ({ period, bots }: Filter) => `period=${period
 
 export const sameFilter = (a: Filter, b: Filter) => a.period === b.period && a.bots === b.bots;
 
-// 既定値のままなら書かない。選択を変えた画面のURLは、開いた人の設定によらず同じ内容になる。
-export const applyFilter = (search: URLSearchParams, filter: Filter): URLSearchParams => {
+// 前回の選択も既定値のままなら書かない。それ以外は書くので、URLは開いた人の設定によらず同じ内容になる。
+export const applyFilter = (search: URLSearchParams, filter: Filter, remembered: Filter): URLSearchParams => {
   const next = new URLSearchParams(search);
   next.delete('period');
   next.delete('bots');
-  if (!sameFilter(filter, defaultFilter)) {
+  if (!sameFilter(filter, defaultFilter) || !sameFilter(remembered, defaultFilter)) {
     next.set('period', filter.period);
     next.set('bots', filter.bots ? '1' : '0');
   }
   return next;
 };
 
-export const withFilter = (href: string, filter: Filter): string => {
+export const withFilter = (href: string, filter: Filter, remembered: Filter): string => {
   const [path = '/', query = ''] = href.split('?');
-  const search = applyFilter(new URLSearchParams(query), filter).toString();
+  const search = applyFilter(new URLSearchParams(query), filter, remembered).toString();
   return search ? `${path}?${search}` : path;
 };

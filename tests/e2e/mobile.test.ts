@@ -79,8 +79,8 @@ test('狭い画面では、多すぎる所属グループを件数だけにし�
   await open(page, '/users/alice');
   await expect(page.locator('.profile .chip[href^="/groups/"]:visible')).toHaveCount(0);
   expect((await page.locator('.activity').boundingBox())?.y).toBeLessThan(330);
-  await page.getByRole('button', { name: 'グループ42件をすべて表示' }).click();
-  await expect(page.locator('.profile .chip[href^="/groups/"]:visible')).toHaveCount(42);
+  await page.getByRole('button', { name: 'グループ43件をすべて表示' }).click();
+  await expect(page.locator('.profile .chip[href^="/groups/"]:visible')).toHaveCount(43);
 });
 
 test('指標の見出しは、枠からはみ出さない', async ({ page }) => {

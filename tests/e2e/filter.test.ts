@@ -73,6 +73,36 @@ test('前後の期間へ移り、戻る操作で元の期間に戻る', async ({
   await expect(period(page)).toContainText('2026年11月');
 });
 
+test('期間の書かれていないURLから期間を変えても、戻ると元の期間に戻る', async ({ page }) => {
+  await open(page, '/');
+  await page.getByRole('navigation', { name: 'メイン' }).first().getByRole('link', { name: 'ユーザー' }).click();
+  await expect(page).toHaveURL('/users');
+  await period(page).click();
+  await page.getByRole('button', { name: '90日間', exact: true }).click();
+  await expect(page).toHaveURL('/users?period=90d&bots=0');
+  await page.goBack();
+  await expect(page).toHaveURL('/users');
+  await expect(period(page)).toContainText('過去30日間');
+  // 戻った先から移っても、見ている期間を引き継ぐ。
+  await page.getByRole('link', { name: 'チャンネル', exact: true }).first().click();
+  await expect(period(page)).toContainText('過去30日間');
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await expect(period(page)).toContainText('過去30日間');
+});
+
+test('前回の選択と違う期間のURLを開いたときも、その期間のまま画面を移る', async ({ page }) => {
+  await open(page, '/');
+  await period(page).click();
+  await page.getByRole('button', { name: '7日間', exact: true }).click();
+  await expect(page).toHaveURL('/?period=7d&bots=0');
+  await open(page, '/?period=30d&bots=0');
+  await page.getByRole('link', { name: 'チャンネル', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/channels/);
+  await expect(period(page)).toContainText('過去30日間');
+});
+
 test('キーボードだけで期間とBotを変えられる', async ({ page }) => {
   await open(page, '/');
   await page.keyboard.press('[');
@@ -121,12 +151,12 @@ test('好きな日付の範囲を選べる', async ({ page }) => {
   await expect(period(page)).toBeFocused();
 });
 
-test('グラフの棒を押すと、その日に絞り込む', async ({ page }) => {
+test('推移の図を押すと、その日に絞り込む', async ({ page }) => {
   await open(page, '/');
   const plot = page.locator('.chart-plot');
   const box = await plot.boundingBox();
   await plot.hover({ position: { x: 5, y: 50 } });
-  const label = await page.locator('.tooltip span').textContent();
+  const label = await page.locator('.tooltip span').first().textContent();
   await page.mouse.click((box?.x ?? 0) + 5, (box?.y ?? 0) + 50);
   const [, year, month, day] = label?.match(/^(\d+)\/(\d+)\/(\d+)/) ?? [];
   await expect(period(page)).toContainText(`${year}年${month}月${day}日`);

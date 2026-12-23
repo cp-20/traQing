@@ -61,14 +61,20 @@ export const FigureName = ({ icon, name }: { icon: IconName; name: string }) => 
   </span>
 );
 
-type HeaderProps = { place: ComponentChildren; value: Compared | undefined; children?: ComponentChildren };
+type HeaderProps = {
+  place: ComponentChildren;
+  value: Compared | undefined;
+  unit?: string;
+  children?: ComponentChildren;
+};
 
 // 図の見出し。何を見ているかと、その合計。
-export const FigureHeader = ({ place, value, children }: HeaderProps) => (
+export const FigureHeader = ({ place, value, unit = '件', children }: HeaderProps) => (
   <header class="figure-header">
     {place}
     <strong>
-      {value ? <RollingCount value={value.count} /> : <span class="bone" style={{ width: 80, height: 18 }} />}件
+      {value ? <RollingCount value={value.count} /> : <span class="bone" style={{ width: 80, height: 18 }} />}
+      {unit}
     </strong>
     {value && <Change {...value} />}
     {children}

@@ -549,7 +549,6 @@
 }
 
 /* 棒は枠と同じ高さで描き、値の分だけ見えるように下げる。大きさを変えずに、動かすだけで伸び縮みする。 */
-.chart-bars,
 .recap-plot > span {
   overflow: clip;
 
@@ -562,27 +561,11 @@
   }
 }
 
-.chart-bars {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
-
-  i {
-    justify-self: center;
-    width: calc(100% - 2px);
-    max-width: 48px;
-
-    &.partial {
-      opacity: 0.45;
-    }
-  }
-}
-
 .chart-lines {
   position: absolute;
   inset: 0;
-  overflow-x: clip;
+  overflow: clip;
+  overflow-clip-margin: 2px;
 
   > svg {
     display: block;
@@ -600,6 +583,7 @@
 .chart-line {
   fill: none;
   stroke: var(--mark);
+  stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
@@ -607,7 +591,7 @@
 
 .chart-line-faint {
   stroke-width: 1;
-  opacity: 0.35;
+  opacity: 0.45;
 }
 
 .chart-line-partial {

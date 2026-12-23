@@ -4,7 +4,10 @@ let current = '';
 
 const idOf = (state: unknown) => (state as { id?: string } | null)?.id ?? '';
 
-export const newEntry = () => ({ id: `${performance.timeOrigin}-${performance.now()}` });
+export const newEntry = (implied: string) => ({ implied, id: `${performance.timeOrigin}-${performance.now()}` });
+
+// 期間の書かれていないURLが、その画面を開いたときに表していた条件。
+export const impliedOf = (state: unknown) => (state as { implied?: string } | null)?.implied;
 
 export const positionOf = (state: unknown) => positions.get(idOf(state)) ?? 0;
 

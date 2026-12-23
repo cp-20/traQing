@@ -1,4 +1,4 @@
-import type { Box, Spot } from '@/shared/types';
+import type { Block, Box, Spot } from '@/shared/types';
 
 // 地図を描く領域の縦横比。広い画面と狭い画面で変える。CSS (lists.css) と揃える。
 export const mapAspects = { wide: 2, narrow: 0.66 };
@@ -114,25 +114,40 @@ export const nest = <T extends Tree>(
 };
 
 // 顔を浮かべる図の寸法 (px)。上下には目盛りと列の名前を置く場所を空ける。CSS (lists.css) と揃える。
-type Sky = { width: number; height: number; top: number; bottom: number; left: number };
+export type Sky = {
+  width: number;
+  height: number;
+  top: number;
+  bottom: number;
+  left: number;
+  // 丸の直径。
+  face: { min: number; max: number };
+};
 
-// 狭い画面では、横に送って見る。列が少ないときは、1つの列が画面からはみ出さないように、画面の幅に近づける。
+// 学年が1つだけのときは名前を書かないので、その分も顔に使う。
+const face = { min: 24, max: 48 };
+const bottomOf = (named: boolean) => (named ? 84 : 32);
 export const skies = {
-  wide: { width: 1088, height: 560, top: 8, bottom: 60, left: 44 },
-  narrow: (columns: number) => ({
-    width: Math.min(960, Math.max(312, columns * 120)),
-    height: 480,
-    top: 8,
-    bottom: 60,
-    left: 40,
-  }),
-} satisfies { wide: Sky; narrow: (columns: number) => Sky };
+  wide: (named: boolean): Sky => ({ width: 1088, height: 600, top: 12, bottom: bottomOf(named), left: 44, face }),
+  // 横に送って見るので、幅は入れるものに合わせて広げる。
+  narrow: (named: boolean): Sky => ({ width: 312, height: 500, top: 12, bottom: bottomOf(named), left: 40, face }),
+};
 
-const face = { min: 22, max: 72, gap: 4, column: 64 };
-// 顔の下に添える名前。小さい顔には付けない。長い名前は、描くときに途中で切る。
-const caption = { face: 27, letter: 7.2, padding: 10, max: 96, height: 14 };
+// 丸どうしの隙間。高さは件数を表すので、重なりを避けるために上下へ動かすのは、driftまでにする。
+const spacing = { gap: 4, drift: 40 };
+// 丸の下に添える名前。長い名前は、描くときに途中で切る。
+const caption = { max: 96, height: 14 };
+// 列の幅の下限と、左右の余白。
+const lane = { least: 64, padding: 4, step: 12 };
 
-type Item = { value: number; letters: number };
+// 11pxの文字で書いたときの、おおよその幅。書体によって違うので、広めに見積もる。
+export const captionWidth = (text: string) =>
+  [...text].reduce((sum, letter) => sum + (/[A-Z@MWmw]/.test(letter) ? 9 : /[ijl1.-]/.test(letter) ? 4.5 : 7), 6);
+
+// labelは、丸の下に添える名前。
+type Item = { value: number; label?: string };
+// gapは手前の列との間隔、leastは幅の下限。
+export type Lane = { gap: number; least?: number; items: Item[] };
 type Placement = { x: number; y: number; radius: number; caption: number };
 
 // 高さyに置くとき、すでに置いたものに触れないために、横に最低限離す距離。触れない高さなら0。
@@ -140,33 +155,33 @@ const clearance = (y: number, spot: Omit<Placement, 'x' | 'y'>, other: Placement
   // 円どうしの中心が縦にdyずれているときの、横の距離。
   const chord = (reach: number, dy: number) => (dy < reach ? Math.sqrt(reach ** 2 - dy ** 2) : 0);
   const underneath = (circle: { y: number; radius: number }, named: Omit<Placement, 'x'>) => {
-    if (!named.caption) return 0;
+    if (named.caption === 0) return 0;
     const middle = named.y + named.radius + caption.height / 2;
     const side = chord(circle.radius + 1, Math.max(0, Math.abs(circle.y - middle) - caption.height / 2));
     return side && side + named.caption / 2;
   };
   const beside =
-    spot.caption && other.caption && Math.abs(y + spot.radius - other.y - other.radius) < caption.height
-      ? (spot.caption + other.caption) / 2 + face.gap
+    spot.caption > 0 && other.caption > 0 && Math.abs(y + spot.radius - other.y - other.radius) < caption.height
+      ? (spot.caption + other.caption) / 2 + spacing.gap
       : 0;
   return Math.max(
-    chord(spot.radius + other.radius + face.gap, Math.abs(y - other.y)),
+    chord(spot.radius + other.radius + spacing.gap, Math.abs(y - other.y)),
     underneath({ y, radius: spot.radius }, other),
     underneath(other, { y, ...spot }),
     beside,
   );
 };
 
-type Search = { center: number; reach: number; highest: number; lowest: number; wanted: number };
+type Search = { reach: number; highest: number; lowest: number; wanted: number };
 
-// 置きたい高さからいちばん近い空き。高さは件数を表すので、横へ逃がすほうを選びやすくする。
+// 置きたい高さからいちばん近い空き。横の位置は、列の中央からの距離。高さは件数を表すので、横へ逃がすほうを選びやすくする。
 const nearest = (
   spot: Omit<Placement, 'x' | 'y'>,
   placed: Placement[],
-  { center, reach, highest, lowest, wanted }: Search,
-) => {
+  { reach, highest, lowest, wanted }: Search,
+): Placement | undefined => {
   let best: { x: number; y: number; cost: number } | undefined;
-  for (let step = 0; step <= lowest - highest && (!best || step * 3 < best.cost); step += 2) {
+  for (let step = 0; step <= spacing.drift && (!best || step * 2 < best.cost); step += 4) {
     for (const y of step === 0 ? [wanted] : [wanted - step, wanted + step]) {
       if (y < highest || y > lowest) continue;
       const blocked = placed.flatMap((other) => {
@@ -175,99 +190,159 @@ const nearest = (
       });
       // 真ん中から左右へ、ふさがっている区間を飛び越えていく。
       for (const side of [-1, 1]) {
-        let x = center;
+        let x = 0;
         for (;;) {
           const block = blocked.find(({ from, to }) => x > from + 0.01 && x < to - 0.01);
-          if (!block || Math.abs(x - center) > reach) break;
+          if (!block || Math.abs(x) > reach) break;
           x = side < 0 ? block.from : block.to;
         }
-        const cost = step * 3 + Math.abs(x - center);
-        if (Math.abs(x - center) <= reach && (!best || cost < best.cost)) best = { x, y, cost };
+        const cost = step * 2 + Math.abs(x);
+        if (Math.abs(x) <= reach && (!best || cost < best.cost)) best = { x, y, cost };
       }
     }
   }
-  return best;
+  return best && { x: best.x, y: best.y, ...spot };
 };
 
-// 列ごとに、値の大きさを高さ (対数) にして丸を浮かべる。重なるときは横へ、列の幅を超えるときは上下へ、いちばん近い空きに逃がす。
-// 値は列ごとに大きい順に渡す。位置と直径と名前の幅は、図の幅と高さに対する割合で返す。
-export const float = (columns: Item[][], sky: Sky) => {
-  const { width, height, top, bottom, left } = sky;
-  const values = columns.flat().map(({ value }) => value);
-  if (values.length === 0) return { columns: [], ticks: [] };
+// 対数の目盛り。10倍ごとから始めて、2本以上になるまで細かくする。
+const scaleMarks = (low: number, high: number) => {
+  const marks = [[1], [1, 2, 5], [1, 1.5, 2, 3, 5, 7]].map((steps) => {
+    const values: number[] = [];
+    for (let power = 1; power <= high; power *= 10) values.push(...steps.map((step) => step * power));
+    return values.filter((value) => Number.isInteger(value) && value >= low && value <= high);
+  });
+  return marks.find((values) => values.length >= 2) ?? marks.at(-1) ?? [];
+};
+
+// 列ごとに、値の大きさを高さ (対数) にして丸を浮かべ、下に名前を添える。重なるときは、いちばん近い空きに逃がす。
+// 値は列ごとに大きい順に渡す。列の幅は、全員が名前つきで入るまで広げる。図の幅を超えるときは、scrollsなら図を広げ、でなければundefinedを返す。
+// 位置と直径と名前の幅は、図の幅と高さに対する割合で返す。
+export const float = (lanes: Lane[], sky: Sky, scrolls: boolean) => {
+  const values = lanes.flatMap(({ items }) => items.map(({ value }) => value));
+  if (values.length === 0) return { width: sky.width, lanes: [], ticks: [] };
   const [low, high] = [Math.min(...values), Math.max(...values)];
   // 値がほとんど同じときに、わずかな差を大きく見せない。
   const range = Math.max(Math.log(high / low), Math.log(3));
   const riseOf = (value: number) => Math.log(value / low) / range;
-  const [ceiling, floor] = [top, height - bottom];
-  const across = width - left;
+  const [ceiling, floor] = [sky.top, sky.height - sky.bottom];
 
-  const arrange = (scale: number, forced: boolean) => {
-    const sizeOf = (value: number) => (face.min + (face.max - face.min) * riseOf(value) ** 1.6) * scale;
-    // 人の多い列ほど広くする。面積に比例させると、少ない列の名前が入らない。
-    const weights = columns.map(
-      (column) => column.reduce((sum, { value }) => sum + (sizeOf(value) + face.gap) ** 2, 0) ** 0.75,
-    );
-    const weight = weights.reduce((sum, value) => sum + value, 0);
-    const spare = Math.max(0, across - face.column * columns.length);
-    let x = left;
-    const arranged = [];
-    for (const [index, column] of columns.entries()) {
-      const span = (across - spare) / columns.length + (spare * (weights[index] ?? 0)) / weight;
-      const center = x + span / 2;
-      const placed: Placement[] = [];
-      for (const { value, letters } of column) {
-        const radius = sizeOf(value) / 2;
-        const find = (named: number) => {
-          const [highest, lowest] = [ceiling + radius, floor - radius - (named && caption.height)];
-          const wanted = lowest - riseOf(value) * (lowest - highest);
-          const reach = Math.max(0, (span - Math.max(radius * 2, named)) / 2);
-          const spot = { radius, caption: named };
-          const best = nearest(spot, placed, { center, reach, highest, lowest, wanted });
-          return { x: center, y: wanted, cost: Infinity, ...best, ...spot };
-        };
-        const wide = Math.min(span, caption.max, letters * caption.letter + caption.padding);
-        let spot = find(radius * 2 < caption.face ? 0 : wide);
-        // 名前の分だけ件数の高さから遠くなるなら、名前を付けない。大きい顔ほど、名前のほうを優先する。
-        if (spot.caption && spot.cost > radius * 2) {
-          const bare = find(0);
-          if (bare.cost < spot.cost - radius * 2 || spot.cost === Infinity) spot = bare;
-        }
-        if (spot.cost === Infinity && !forced) return undefined;
-        placed.push({ x: spot.x, y: spot.y, radius, caption: spot.caption });
-      }
-      arranged.push({ left: x, span, placed });
-      x += span;
+  const fill = (items: Item[], span: number) => {
+    const placed: Placement[] = [];
+    for (const { value, label: text } of items) {
+      const radius = (sky.face.min + (sky.face.max - sky.face.min) * riseOf(value) ** 1.6) / 2;
+      const label = text === undefined ? 0 : Math.min(span, caption.max, captionWidth(text));
+      const [highest, lowest] = [ceiling + radius, floor - radius - (label && caption.height)];
+      const wanted = lowest - riseOf(value) * (lowest - highest);
+      const reach = Math.max(0, (span - Math.max(radius * 2, label)) / 2);
+      const spot = nearest({ radius, caption: label }, placed, { reach, highest, lowest, wanted });
+      if (!spot) return undefined;
+      placed.push(spot);
     }
-    return arranged;
+    return placed;
   };
 
-  // 入りきらないときは、全体を小さくする。
-  let arranged = arrange(1, false);
-  for (let scale = 0.9; !arranged; scale -= 0.1) arranged = arrange(scale, scale < 0.45);
-  const percentOf = (value: number) => round((value / width) * 100);
-
-  // 目盛りは、10倍ごとか、範囲が狭いときは1・2・5の刻み。
-  const ticks: { value: number; at: number }[] = [];
-  const steps = high / low > 40 ? [1] : [1, 2, 5];
-  for (let power = 1; power <= high; power *= 10) {
-    for (const step of steps) {
-      const value = power * step;
-      if (value < low || value > high) continue;
-      ticks.push({ value, at: round(((floor - riseOf(value) * (floor - ceiling)) / height) * 100) });
+  const across = sky.width - sky.left - lanes.reduce((sum, { gap }) => sum + gap, 0);
+  const filled: { gap: number; span: number; spots: Placement[] }[] = [];
+  let used = 0;
+  for (const { gap, least = lane.least, items } of lanes) {
+    let span = least;
+    let spots = fill(items, span - lane.padding * 2);
+    for (; !spots; spots = fill(items, span - lane.padding * 2)) {
+      span += lane.step;
+      if (!scrolls && used + span > across) return undefined;
     }
+    used += span;
+    filled.push({ gap, span, spots });
   }
+  if (!scrolls && used > across) return undefined;
+  const width = sky.width + Math.max(0, used - across);
+  // 余った幅は等しく分ける。狭い列でも、名前が途中で切れにくくなる。
+  const spare = Math.max(0, across - used) / filled.length;
+  const percentOf = (value: number) => round((value / width) * 100);
+  let x = sky.left;
   return {
-    columns: arranged.map(({ left: from, span, placed }) => ({
-      left: percentOf(from),
-      width: percentOf(span),
-      spots: placed.map((spot): Spot => [
-        percentOf(spot.x),
-        round((spot.y / height) * 100),
-        percentOf(spot.radius * 2),
-        percentOf(spot.caption),
-      ]),
+    width,
+    lanes: filled.map(({ gap, span, spots: tight }, index) => {
+      const left = x + gap;
+      const wide = span + spare;
+      x = left + wide;
+      const spots = fill(lanes[index]?.items ?? [], wide - lane.padding * 2) ?? tight;
+      return {
+        left: percentOf(left),
+        width: percentOf(wide),
+        spots: spots.map((spot): Spot => [
+          percentOf(left + wide / 2 + spot.x),
+          round((spot.y / sky.height) * 100),
+          percentOf(spot.radius * 2),
+          percentOf(spot.caption),
+        ]),
+      };
+    }),
+    ticks: scaleMarks(low, high).map((value) => ({
+      value,
+      at: round(((floor - riseOf(value) * (floor - ceiling)) / sky.height) * 100),
     })),
-    ticks,
   };
+};
+
+// スタンプを積もらせる図の寸法 (px)。日付の行は含めない。CSS (lists.css) と揃える。
+export const grounds = {
+  wide: (_columns: number) => ({ width: 1088, height: 420 }),
+  // 横に送って見る。
+  narrow: (columns: number) => ({ width: Math.max(312, columns * 48), height: 360 }),
+};
+const block = { min: 18, max: 112, gap: 3, stride: 4 };
+
+// 件数に面積を比例させた四角を、自分の列の上に、大きいものから順に積もらせる。隙間があれば、小さいものが入る。
+// 列の真ん中から、隣の列の真ん中までは横へずれてよい。位置は左上で、図の幅と高さに対する割合で返す。
+export const pile = (
+  items: { column: number; count: number }[],
+  columns: number,
+  { width, height }: { width: number; height: number },
+) => {
+  const most = Math.max(1, ...items.map(({ count }) => count));
+  const order = items.map((_, index) => index).toSorted((a, b) => (items[b]?.count ?? 0) - (items[a]?.count ?? 0));
+  const across = width / columns;
+  const stack = (largest: number) => {
+    // yは、床からの高さ。
+    const placed: { x: number; y: number; size: number }[] = [];
+    for (const index of order) {
+      const { column, count } = items[index] ?? { column: 0, count: 0 };
+      const size = Math.max(block.min, largest * Math.sqrt(count / most));
+      const center = (column + 0.5) * across;
+      let best: { x: number; y: number; cost: number } | undefined;
+      for (let shift = 0; shift <= Math.max(across, size / 2); shift += block.stride) {
+        for (const x of shift === 0 ? [center] : [center - shift, center + shift]) {
+          const left = Math.min(Math.max(0, x - size / 2), width - size);
+          const blocked = placed.filter(
+            (other) => left < other.x + other.size + block.gap && other.x < left + size + block.gap,
+          );
+          let y = 0;
+          for (
+            let hit;
+            (hit = blocked.find((other) => y < other.y + other.size + block.gap && other.y < y + size + block.gap));
+          ) {
+            y = hit.y + hit.size + block.gap;
+          }
+          const cost = y + shift * 0.8;
+          if (!best || cost < best.cost) best = { x: left, y, cost };
+        }
+      }
+      if (!best || best.y + size > height) return undefined;
+      placed.push({ x: best.x, y: best.y, size });
+    }
+    return placed;
+  };
+  let placed: ReturnType<typeof stack>;
+  for (let largest = Math.min(block.max, height); !placed && largest > block.min; largest *= 0.92)
+    placed = stack(largest);
+  const result = new Array<Block | undefined>(items.length).fill(undefined);
+  placed?.forEach(({ x, y, size }, at) => {
+    result[order[at] ?? 0] = [
+      round((x / width) * 100),
+      round(((height - y - size) / height) * 100),
+      round((size / width) * 100),
+    ];
+  });
+  return result;
 };

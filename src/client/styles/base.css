@@ -152,7 +152,6 @@ dialog {
 }
 
 /* 操作からしばらくたって届いた値では動かさない (motion.ts)。動いている途中のものは、最後まで動かす。 */
-[data-still] .chart-bars i,
 [data-still] .recap-plot i,
 [data-still] .row::before {
   transition-duration: 0s;
