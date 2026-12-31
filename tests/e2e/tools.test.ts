@@ -78,6 +78,24 @@ test('振り返りで、スタンプの並びと投稿を切り替えられる',
   expect(widths.map((bars) => Math.max(...bars) - Math.min(...bars) < 0.1)).toEqual([true, true]);
   await page.getByRole('radio', { name: '人より多い' }).check();
   await expect(page.locator('.row-action', { hasText: /[\d.]+倍/ }).first()).toBeVisible();
+  // 棒の長さも倍率で決まり、1位より長い棒はない。
+  const lists = await page.locator('.rows', { has: page.locator('.row-action') }).evaluateAll((elements) =>
+    elements.map((list) =>
+      [...list.querySelectorAll<HTMLElement>('.row')].map((row) => ({
+        share: Number(row.style.getPropertyValue('--share')),
+        ratio: Number.parseFloat(row.querySelector('.row-action')?.textContent?.match(/[\d.]+/)?.[0] ?? ''),
+      })),
+    ),
+  );
+  expect(lists).toHaveLength(2);
+  for (const rows of lists) {
+    const top = rows[0]?.ratio ?? 0;
+    expect(rows[0]?.share).toBe(1);
+    for (const { share, ratio } of rows) {
+      expect(share).toBeLessThanOrEqual(1);
+      expect(Math.abs(share * top - ratio)).toBeLessThan(0.11);
+    }
+  }
 
   const posts = page.locator('.section', { has: page.locator('.posts') });
   await posts.locator('.expand').click();

@@ -29,7 +29,13 @@ export const PagedRanking = ({ query, limit, offset, onMove, people, bare, extra
             ) : (
               <ol class="rows rows-wide">
                 {ranking.rows.map((row) => (
-                  <Row key={row.target.id} row={row} max={ranking.max} rising={ranking.rising} people={people}>
+                  <Row
+                    key={row.target.id}
+                    row={row}
+                    value={ranking.rising ? row.count - (row.previous ?? 0) : row.count}
+                    max={ranking.max}
+                    people={people}
+                  >
                     {extra?.(row)}
                   </Row>
                 ))}
