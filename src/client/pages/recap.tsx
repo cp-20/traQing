@@ -220,13 +220,18 @@ const Calendar = ({ year, counts }: { year: number; counts: number[] }) => {
   );
 };
 
+// 人より多い順に並べたときは、平均との比を持つ。
+type TopRow = RankingRow & { ratio?: number };
+
+const valueOf = (row: TopRow) => row.ratio ?? row.count;
+
 type TopListProps = {
   title: string;
   icon: IconName;
   // 全部で何種類あるか。
   size?: string;
-  rows: RankingRow[];
-  children?: (row: RankingRow) => ComponentChildren;
+  rows: TopRow[];
+  children?: (row: TopRow) => ComponentChildren;
 };
 
 const More = ({ open, rest, onToggle }: { open: boolean; rest: number; onToggle: () => void }) => (
@@ -238,7 +243,8 @@ const More = ({ open, rest, onToggle }: { open: boolean; rest: number; onToggle:
 
 const TopList = ({ title, icon, size, rows, children }: TopListProps) => {
   const [open, setOpen] = useState(false);
-  if (rows.length === 0) return null;
+  const [first] = rows;
+  if (!first) return null;
   return (
     <Panel
       title={title}
@@ -253,7 +259,7 @@ const TopList = ({ title, icon, size, rows, children }: TopListProps) => {
     >
       <ol class="rows">
         {rows.slice(0, open ? 10 : 5).map((row) => (
-          <Row key={row.target.id} row={row} max={rows[0]?.count ?? 0} compare={false}>
+          <Row key={row.target.id} row={row} value={valueOf(row)} max={valueOf(first)} compare={false}>
             {children?.(row)}
           </Row>
         ))}
@@ -266,7 +272,7 @@ const TopList = ({ title, icon, size, rows, children }: TopListProps) => {
 const Stamps = ({ data, comparison }: { data: RecapView; comparison: Query<RecapComparison> }) => {
   const [mode, setMode] = useState<'count' | 'ratio'>('count');
   const source = mode === 'ratio' ? comparison.data : data;
-  const ratio = (row: RankingRow & { ratio?: number }) =>
+  const ratio = (row: TopRow) =>
     row.ratio !== undefined && (
       <span class="row-action" title="1人あたりの平均との比">
         <span class="wide-only">平均の</span>

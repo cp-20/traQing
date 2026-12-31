@@ -113,16 +113,16 @@ const RowPeople = ({ people }: { people: People | undefined }) => (
 
 type RowProps = {
   row: RankingRow;
+  // 棒の長さを決める値と、その最大値。件数以外で並べたときは、並べた値をvalueに渡す。
+  value?: number;
   max: number;
   compare?: boolean;
-  // 増えた件数で並べたとき。棒の長さも増えた件数で決める。
-  rising?: boolean;
   // チャンネルごとの、よく話している人。並べるときだけ渡す。
   people?: Query<PeopleView>;
   children?: ComponentChildren;
 };
 
-export const Row = ({ row, max, compare: wanted = true, rising, people, children }: RowProps) => {
+export const Row = ({ row, value = row.count, max, compare: wanted = true, people, children }: RowProps) => {
   // 全期間のように比べる相手がないときは、増減の列を空けたままにしない。
   const compare = wanted && row.previous !== null;
   const href = useHref();
@@ -143,7 +143,7 @@ export const Row = ({ row, max, compare: wanted = true, rising, people, children
       data-line={row.line && ''}
       data-compare={compare ? '' : undefined}
       data-people={people && ''}
-      style={{ '--share': max ? (row.count - (rising ? (row.previous ?? 0) : 0)) / max : 0 }}
+      style={{ '--share': max ? value / max : 0 }}
     >
       {path ? <a href={href(path)}>{content}</a> : <div>{content}</div>}
       {children}
