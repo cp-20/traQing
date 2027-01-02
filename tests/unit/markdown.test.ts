@@ -82,6 +82,17 @@ test('名前の一覧にあるスタンプだけを画像にする', () => {
   expect(html(':@alice:')).toContain('/icon/alice?');
 });
 
+test('スタンプの画像は、表示する大きさに合わせて選ぶ', () => {
+  const widthOf = (content: string) =>
+    elementsOf(renderMarkdown(content, names).renderedText)
+      .flatMap(({ attributes }) => attributes.style?.match(/width=(\d+)&amp;height=\1\)/)?.[1] ?? [])
+      .join();
+  expect(widthOf(':iine.small:')).toBe('48');
+  expect(widthOf(':iine: :@alice:')).toBe('64,64');
+  expect(widthOf(':iine.large:')).toBe('96');
+  expect(widthOf(':iine.ex-large.rotate: :iine:')).toBe('128,64');
+});
+
 test('画像や引用だけの投稿は空とみなし、スタンプや数式だけの投稿は空とみなさない', () => {
   const blank = (content: string) => isBlank(renderMarkdown(content, names).renderedText);
   expect(blank(`https://q.trap.jp/files/${uuid(8)}`)).toBe(true);

@@ -1,4 +1,5 @@
 import { traQMarkdownIt } from '@traptitech/traq-markdown-it';
+import { imageUrl, imageWidth } from '@/shared/images';
 import type { EmbedView, MessageView } from '@/shared/types';
 import { Cache } from '../cache';
 import { config } from '../config';
@@ -33,6 +34,12 @@ const stampId = (fileId: string) => {
   return ids.get(fileId);
 };
 
+// 背景画像は画面の精細さで選び分けられないので、3倍のスマートフォンでも粗く見えない大きさにする。
+const stampWidth = (size: number) => imageWidth(size * 2.5);
+// .large. などを付けたスタンプの大きさ。何も付けなければ24px。
+const stampSizes = { small: 16, large: 32, 'ex-large': 48 };
+const sizedStamp = /(<i class="emoji message-emoji (small|large|ex-large)"[^>]+?width=)\d+&amp;height=\d+/g;
+
 const parser = new traQMarkdownIt(
   {
     getUser: (id) => directory.users.get(id),
@@ -54,9 +61,8 @@ const parser = new traQMarkdownIt(
     generateStampHref: (fileId) => {
       const user = fileId.startsWith('icon:') ? fileId.slice(5) : undefined;
       const id = user ? undefined : stampId(fileId);
-      // 大きい表示 (48px) を高精細な画面でも粗くしないため、本家のスタンプと同じ128pxまで使う。
-      if (user) return `${config.imageOrigin}/icon/${encodeURIComponent(user)}?format=webp&width=128&height=128`;
-      return id ? `${config.imageOrigin}/stamp/${id}?format=webp&width=128&height=128` : `/api/files/${fileId}`;
+      if (user) return imageUrl(config.imageOrigin, 'icon', user, stampWidth(24));
+      return id ? imageUrl(config.imageOrigin, 'stamp', id, stampWidth(24)) : `/api/files/${fileId}`;
     },
   },
   undefined,
@@ -80,7 +86,14 @@ export const isBlank = (html: string) =>
 
 export const renderMarkdown = (content: string, names: Directory) => {
   directory = names;
-  return parser.render(content);
+  const rendered = parser.render(content);
+  return {
+    ...rendered,
+    renderedText: rendered.renderedText.replace(sizedStamp, (_, before: string, size: keyof typeof stampSizes) => {
+      const width = stampWidth(stampSizes[size]);
+      return `${before}${width}&amp;height=${width}`;
+    }),
+  };
 };
 
 const collectStamps = (message: Message, names: Directory): MessageView['stamps'] => {
