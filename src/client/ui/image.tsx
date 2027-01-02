@@ -1,21 +1,18 @@
+import { imageUrl, imageWidth } from '@/shared/images';
 import type { StampRef, UserRef } from '@/shared/types';
 import { useApp } from '../lib/app-context';
-
-const sizes = [48, 64, 96, 128, 256, 512];
-const pixels = (size: number) => sizes.find((candidate) => candidate >= size) ?? 1024;
 
 type ImageProps = { kind: 'avatar' | 'stamp'; name: string; alt: string; size: number; eager?: boolean };
 
 const ProxyImage = ({ kind, name, alt, size, eager }: ImageProps) => {
   const { imageOrigin } = useApp();
-  const url = (width: number) =>
-    `${imageOrigin}/${kind === 'avatar' ? 'icon' : kind}/${encodeURIComponent(name)}?format=webp&width=${width}&height=${width}`;
+  const url = (pixels: number) => imageUrl(imageOrigin, kind === 'avatar' ? 'icon' : kind, name, imageWidth(pixels));
   return (
     <img
       class={kind}
-      src={url(pixels(size))}
+      src={url(size)}
       // 省くと、同じ要素を使い回したときに空の値が残り、直接開いたときと食い違う。
-      srcset={`${url(pixels(size))} 1x, ${url(pixels(size * 2))} 2x`}
+      srcset={`${url(size)} 1x, ${url(size * 2)} 2x`}
       alt={alt}
       width={size}
       height={size}
